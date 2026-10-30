@@ -136,9 +136,44 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Setup Direct 1-Tap Submit Button (NO POPUP - Direct to Google Review Write screen)
     document.getElementById('btnSubmitGoogle').addEventListener('click', handleDirectPostToGoogle);
 
+    // Setup character count listener
+    const textarea = document.getElementById('reviewText');
+    textarea.addEventListener('input', updateCharCount);
+
+    // Setup interactive star rating
+    initStarRating();
+
     // Auto generate initial review on load
     generateReview();
 });
+
+function updateCharCount() {
+    const textarea = document.getElementById('reviewText');
+    const countSpan = document.getElementById('charCount');
+    if (textarea && countSpan) {
+        countSpan.innerText = `${textarea.value.length} characters`;
+    }
+}
+
+function initStarRating() {
+    const stars = document.querySelectorAll('#starRating i');
+    stars.forEach(star => {
+        star.addEventListener('click', () => {
+            const rating = parseInt(star.getAttribute('data-rating')) || 5;
+            stars.forEach((s, idx) => {
+                if (idx < rating) {
+                    s.classList.remove('fa-regular');
+                    s.classList.add('fa-solid');
+                    s.style.color = '#FBBC04';
+                } else {
+                    s.classList.remove('fa-solid');
+                    s.classList.add('fa-regular');
+                    s.style.color = '#cbd5e1';
+                }
+            });
+        });
+    });
+}
 
 function setupSentimentChips() {
     const container = document.getElementById('sentimentChips');
@@ -216,6 +251,7 @@ async function generateReview() {
         } else {
             textarea.value = "Great experience! The staff was courteous and the service was top notch. Highly recommended!";
         }
+        updateCharCount();
     } catch (err) {
         console.error('Error fetching review:', err);
         textarea.value = "Amazing service and wonderful experience. Definitely 5 stars!";
