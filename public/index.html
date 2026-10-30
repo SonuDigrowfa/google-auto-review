@@ -21,7 +21,7 @@
                     <span class="dot green"></span>
                 </div>
                 <h1 class="app-title">Google Review AI Booster</h1>
-                <span class="badge-ai">Admin Portal</span>
+                <span class="badge-ai" id="headerPortalBadge">Portal</span>
             </div>
             <div id="headerAuthArea">
                 <!-- Logged in status or Login button -->
@@ -124,7 +124,7 @@
                                 <span id="planBadge" class="chip active" style="font-size: 0.72rem; padding: 2px 8px;">Active</span>
                             </div>
                             <p id="planSubtext" style="font-size: 0.82rem; color: #64748b; margin: 2px 0 0 0;">
-                                Validity: <b id="planDaysLeft" style="color: #0f172a;">30 days remaining</b> • Post-trial price: <b id="planMonthlyPriceText">₹99/month</b>
+                                Validity: <b id="planDaysLeft" style="color: #0f172a;">30 days remaining</b> • <span id="planBizCountBadge">Business Limit: <b>1 Included</b></span> • Post-trial: <b id="planMonthlyPriceText">₹99/month</b>
                             </p>
                         </div>
                     </div>
@@ -396,7 +396,7 @@
                     <i class="fa-solid fa-qrcode"></i>
                 </div>
                 <h3 id="modalTitleText" style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin-bottom: 4px;">Pay ₹99 via UPI QR</h3>
-                <p style="font-size: 0.85rem; color: #64748b; margin: 0;">Scan QR with GPay / PhonePe / Paytm to renew</p>
+                <p id="modalSubtitleText" style="font-size: 0.85rem; color: #64748b; margin: 0;">Scan QR with GPay / PhonePe / Paytm to renew</p>
             </div>
 
             <!-- UPI QR CODE DISPLAY -->
@@ -405,7 +405,7 @@
                     <img id="modalUpiQrImg" src="" alt="UPI QR Code" style="width: 190px; height: 190px; border-radius: 12px; border: 3px solid white; box-shadow: 0 4px 10px rgba(0,0,0,0.08);">
                 </div>
                 <div style="font-size: 1.1rem; font-weight: 800; color: #0f172a; margin-bottom: 4px;">
-                    Amount: <span style="color: #10b981;" id="modalAmountSpan">₹99</span> (Monthly Plan)
+                    Amount: <span style="color: #10b981;" id="modalAmountSpan">₹99</span> <span id="modalPlanTypeDesc">(Monthly Plan)</span>
                 </div>
                 <div style="font-size: 0.85rem; color: #475569; display: flex; align-items: center; justify-content: center; gap: 6px;">
                     <span>UPI ID:</span> <b id="modalUpiIdText">loading...</b>

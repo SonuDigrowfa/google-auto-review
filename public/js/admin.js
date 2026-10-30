@@ -328,7 +328,7 @@ function renderSubscriptionBar(sub) {
     const planDaysLeft = document.getElementById('planDaysLeft');
     const btnRenewPlan = document.getElementById('btnRenewPlan');
     const planMonthlyPriceText = document.getElementById('planMonthlyPriceText');
-    const btnRenewText = document.getElementById('btnRenewText');
+    const planBizCountBadge = document.getElementById('planBizCountBadge');
 
     if (!planTitle || !planBadge) return;
 
@@ -339,10 +339,15 @@ function renderSubscriptionBar(sub) {
         planMonthlyPriceText.innerText = `₹${amount}/month`;
     }
 
+    const allowed = isMasterAdmin ? 'Unlimited' : (sub.allowedBusinesses || 1);
+    if (planBizCountBadge) {
+        planBizCountBadge.innerHTML = `Businesses: <b>${businesses.length}/${allowed}</b>`;
+    }
+
     if (sub.isExpired) {
         planBadge.className = 'chip chip-disabled';
         planBadge.innerHTML = '<i class="fa-solid fa-circle-xmark" style="color: #ef4444;"></i> Expired';
-        if (planDaysLeft) planDaysLeft.innerHTML = `<span style="color: #ef4444;">Expired. Please renew for ₹${amount} to reactivate review pages.</span>`;
+        if (planDaysLeft) planDaysLeft.innerHTML = `<span style="color: #ef4444;">Expired. Please renew for ₹${amount} to reactivate.</span>`;
         if (btnRenewPlan) {
             btnRenewPlan.innerHTML = `<i class="fa-solid fa-bolt"></i> <span>Reactivate Now (₹${amount})</span>`;
             btnRenewPlan.style.background = '#ef4444';
@@ -351,7 +356,7 @@ function renderSubscriptionBar(sub) {
         planBadge.className = 'chip active';
         planBadge.innerHTML = `<i class="fa-solid fa-circle-check" style="color: #10b981;"></i> ${sub.status || 'Active'}`;
         if (planDaysLeft) {
-            planDaysLeft.innerHTML = `<span style="color: #0f172a; font-weight: 700;">${sub.daysRemaining} days remaining</span> • Post-trial price: <b>₹${amount}/month</b>`;
+            planDaysLeft.innerHTML = `<span style="color: #0f172a; font-weight: 700;">${sub.daysRemaining} days remaining</span>`;
         }
         if (btnRenewPlan) {
             btnRenewPlan.innerHTML = `<i class="fa-solid fa-qrcode"></i> <span>Pay / Renew Plan (₹${amount})</span>`;
@@ -360,9 +365,15 @@ function renderSubscriptionBar(sub) {
     }
 }
 
+let currentPaymentType = 'RENEWAL';
+
 // Open Renewal Modal & Load Dynamic UPI QR
-async function openRenewalModal() {
+async function openRenewalModal(options = {}) {
+    const isExtraBusiness = !!options.isExtraBusiness;
+    currentPaymentType = isExtraBusiness ? 'EXTRA_BUSINESS' : 'RENEWAL';
+
     const modal = document.getElementById('renewalModal');
+    if (!modal) return;
     modal.style.display = 'flex';
 
     try {
@@ -378,10 +389,27 @@ async function openRenewalModal() {
             if (modalAmountSpan) modalAmountSpan.innerText = `₹${amount}`;
 
             const modalTitleText = document.getElementById('modalTitleText');
-            if (modalTitleText) modalTitleText.innerText = `Pay ₹${amount} via UPI QR`;
+            if (modalTitleText) {
+                modalTitleText.innerText = isExtraBusiness ? `Buy Extra Business Slot (₹${amount})` : `Pay ₹${amount} via UPI QR`;
+            }
+
+            const modalSubtitleText = document.getElementById('modalSubtitleText');
+            if (modalSubtitleText) {
+                modalSubtitleText.innerText = isExtraBusiness ? 'Scan QR to add 1 additional business slot to your account' : 'Scan QR with GPay / PhonePe / Paytm to renew';
+            }
+
+            const modalPlanTypeDesc = document.getElementById('modalPlanTypeDesc');
+            if (modalPlanTypeDesc) {
+                modalPlanTypeDesc.innerText = isExtraBusiness ? '(Extra Business Slot)' : '(Monthly Plan)';
+            }
 
             if (data.settings.qrImage) {
                 document.getElementById('modalUpiQrImg').src = data.settings.qrImage;
+            } else if (data.settings.upiId) {
+                const note = isExtraBusiness ? encodeURIComponent('Extra Business Slot') : encodeURIComponent('Monthly Renewal');
+                const upiUri = `upi://pay?pa=${encodeURIComponent(data.settings.upiId)}&pn=${encodeURIComponent(data.settings.payeeName || 'Admin')}&am=${amount}&cu=INR&tn=${note}`;
+                const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiUri)}`;
+                document.getElementById('modalUpiQrImg').src = qrUrl;
             }
         }
 
@@ -419,7 +447,12 @@ async function handleUtrSubmission(e) {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${currentToken}`
             },
-            body: JSON.stringify({ utrNumber, amount })
+            body: JSON.stringify({ 
+                utrNumber, 
+                amount,
+                paymentType: currentPaymentType,
+                note: currentPaymentType === 'EXTRA_BUSINESS' ? 'Extra Business Slot' : 'Plan Renewal'
+            })
         });
         const data = await res.json();
 
@@ -502,6 +535,7 @@ async function loadAdminPaymentsList() {
             data.requests.forEach(req => {
                 const isPending = req.status === 'PENDING';
                 const isApproved = req.status === 'APPROVED';
+                const isExtraBiz = req.paymentType === 'EXTRA_BUSINESS';
 
                 const item = document.createElement('div');
                 item.style.cssText = `background: ${isPending ? '#fffbeb' : (isApproved ? '#f0fdf4' : '#f8fafc')}; border: 1px solid ${isPending ? '#fde68a' : (isApproved ? '#bbf7d0' : '#e2e8f0')}; border-radius: 10px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;`;
@@ -513,6 +547,7 @@ async function loadAdminPaymentsList() {
                             <span class="chip ${isApproved ? 'active' : (isPending ? 'chip-pending' : 'chip-disabled')}" style="font-size: 0.7rem; padding: 1px 7px;">
                                 ${req.status}
                             </span>
+                            ${isExtraBiz ? '<span class="chip" style="font-size: 0.7rem; padding: 1px 7px; background: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe;"><i class="fa-solid fa-plus"></i> Extra Business Slot</span>' : '<span class="chip" style="font-size: 0.7rem; padding: 1px 7px; background: #e0f2fe; color: #0369a1;"><i class="fa-solid fa-rotate"></i> Plan Renewal</span>'}
                         </div>
                         <div style="font-size: 0.8rem; color: #475569; margin-top: 2px;">
                             UTR: <b style="color: #0f172a; font-family: monospace;">${escapeHtml(req.utrNumber)}</b> • Amount: <b>₹${req.amount}</b>
@@ -523,8 +558,8 @@ async function loadAdminPaymentsList() {
                     </div>
                     <div style="display: flex; gap: 6px;">
                         ${isPending ? `
-                            <button class="btn btn-primary btn-xs" onclick="adminActivateUserPlan('${req.id}', '${req.username}')" style="background: #10b981; border-color: #10b981;">
-                                <i class="fa-solid fa-check"></i> Approve & Activate (30 Days)
+                            <button class="btn btn-primary btn-xs" onclick="adminActivateUserPlan('${req.id}', '${req.username}', '${req.paymentType || 'RENEWAL'}')" style="background: ${isExtraBiz ? '#8b5cf6' : '#10b981'}; border-color: ${isExtraBiz ? '#8b5cf6' : '#10b981'};">
+                                <i class="fa-solid fa-check"></i> ${isExtraBiz ? 'Approve +1 Business (+30 Days)' : 'Approve & Activate (30 Days)'}
                             </button>
                             <button class="btn btn-danger-outline btn-xs" onclick="adminRejectPayment('${req.id}')">
                                 <i class="fa-solid fa-xmark"></i>
@@ -549,8 +584,10 @@ async function loadAdminPaymentsList() {
 }
 
 // Global Admin Action: 1-Click Approve & Activate User Plan
-window.adminActivateUserPlan = async function(requestId, username) {
-    if (!confirm(`Confirm payment received for ${username}? This will activate their plan for 30 days.`)) {
+window.adminActivateUserPlan = async function(requestId, username, paymentType = 'RENEWAL') {
+    const isExtra = paymentType === 'EXTRA_BUSINESS';
+    const confirmMsg = isExtra ? `Confirm payment for ${username}? This will add 1 EXTRA BUSINESS slot and 30 days validity.` : `Confirm payment received for ${username}? This will activate their plan for 30 days.`;
+    if (!confirm(confirmMsg)) {
         return;
     }
 
@@ -561,7 +598,7 @@ window.adminActivateUserPlan = async function(requestId, username) {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${currentToken}`
             },
-            body: JSON.stringify({ requestId, username, days: 30 })
+            body: JSON.stringify({ requestId, username, days: 30, paymentType })
         });
         const data = await res.json();
         if (data.success) {
@@ -615,6 +652,11 @@ let currentUsername = localStorage.getItem('logged_username') || '';
 function showLoginView() {
     document.getElementById('loginSection').style.display = 'block';
     document.getElementById('dashboardSection').style.display = 'none';
+    const headerPortalBadge = document.getElementById('headerPortalBadge');
+    if (headerPortalBadge) {
+        headerPortalBadge.innerText = 'Review Portal';
+        headerPortalBadge.style.background = '#64748b';
+    }
     document.getElementById('headerAuthArea').innerHTML = `
         <span style="font-size: 0.85rem; color: #64748b; font-weight: 600;">
             <i class="fa-solid fa-lock"></i> Portal Locked
@@ -632,6 +674,18 @@ function showDashboardView(username) {
     document.getElementById('loginSection').style.display = 'none';
     document.getElementById('dashboardSection').style.display = 'block';
     
+    // Header Portal Badge: "Admin Portal" only for master admin, "User Portal" for users
+    const headerPortalBadge = document.getElementById('headerPortalBadge');
+    if (headerPortalBadge) {
+        if (isMasterAdmin) {
+            headerPortalBadge.innerText = 'Admin Portal';
+            headerPortalBadge.style.background = 'linear-gradient(135deg, #8b5cf6, #6366f1)';
+        } else {
+            headerPortalBadge.innerText = 'User Portal';
+            headerPortalBadge.style.background = 'linear-gradient(135deg, #2563eb, #0284c7)';
+        }
+    }
+
     // Toggle Admin payments panel visibility
     const adminPanel = document.getElementById('adminPaymentsPanel');
     if (adminPanel) {
@@ -660,7 +714,13 @@ async function loadBusinesses() {
         const data = await res.json();
         if (data.success && data.businesses) {
             businesses = data.businesses;
+            if (data.allowedBusinesses && currentSubscription) {
+                currentSubscription.allowedBusinesses = data.allowedBusinesses;
+            }
             renderBusinessList();
+            if (currentSubscription) {
+                renderSubscriptionBar(currentSubscription);
+            }
 
             if (businesses.length > 0) {
                 selectBusiness(businesses[0]);
@@ -851,6 +911,13 @@ window.deleteBusinessById = async function(id) {
 
 // Switch form to "Add New Business" mode
 function prepareAddNewBusiness() {
+    const allowed = (currentSubscription && currentSubscription.allowedBusinesses) ? currentSubscription.allowedBusinesses : 1;
+    if (!isMasterAdmin && businesses.length >= allowed) {
+        showToast(`<i class="fa-solid fa-crown" style="color: #f59e0b;"></i> Plan limit reached (${allowed} business). Buy extra slot to add more.`);
+        openRenewalModal({ isExtraBusiness: true });
+        return;
+    }
+
     isCreatingNew = true;
     activeBusiness = null;
 
@@ -917,6 +984,12 @@ async function handleSaveBusiness(e) {
         }
 
         const data = await res.json();
+        if (data.requireUpgrade) {
+            showToast(`<i class="fa-solid fa-crown" style="color: #f59e0b;"></i> ${data.error}`);
+            openRenewalModal({ isExtraBusiness: true });
+            return;
+        }
+
         if (data.success && data.business) {
             showToast('<i class="fa-solid fa-check"></i> Business saved successfully!');
             await loadBusinesses();

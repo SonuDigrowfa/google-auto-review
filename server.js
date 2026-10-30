@@ -233,11 +233,13 @@ function getSubscriptionInfo(userOrBiz) {
     const daysRemaining = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
     const isExpired = diffMs <= 0;
     const isTrial = !userOrBiz.hasPaidRenewal && (now.getTime() - new Date(userOrBiz.createdAt || now).getTime() <= 31 * 24 * 60 * 60 * 1000);
+    const allowedBusinesses = userOrBiz.allowedBusinesses || 1;
 
     return {
         planName: isTrial ? 'Free Trial (1 Month)' : 'Monthly Pro Plan',
         price: `₹${currentPrice}/month`,
         planAmount: currentPrice,
+        allowedBusinesses,
         validUntil: validUntil.toISOString(),
         daysRemaining,
         isExpired,
@@ -321,6 +323,7 @@ app.post('/api/auth/register', (req, res) => {
         businessName: cleanEnvVal(businessName, ''),
         phone: cleanEnvVal(phone, ''),
         plan: '1_MONTH_FREE',
+        allowedBusinesses: 1,
         planValidUntil: validUntil.toISOString(),
         hasPaidRenewal: false,
         createdAt: now.toISOString(),
@@ -543,7 +546,7 @@ app.post('/api/admin/payment-settings', requireAuth, (req, res) => {
 
 // User: Submit UPI Payment Confirmation (UTR / Transaction ID / Screenshot)
 app.post('/api/payment/submit', requireAuth, (req, res) => {
-    const { utrNumber, amount = '99', note = '' } = req.body || {};
+    const { utrNumber, amount = '99', paymentType = 'RENEWAL', note = '' } = req.body || {};
     const utr = cleanEnvVal(utrNumber);
 
     if (!utr) {
@@ -556,6 +559,7 @@ app.post('/api/payment/submit', requireAuth, (req, res) => {
         username: req.user,
         utrNumber: utr,
         amount: cleanEnvVal(amount, '99'),
+        paymentType: paymentType === 'EXTRA_BUSINESS' ? 'EXTRA_BUSINESS' : 'RENEWAL',
         note: cleanEnvVal(note),
         status: 'PENDING', // PENDING, APPROVED, REJECTED
         createdAt: new Date().toISOString()
@@ -593,7 +597,7 @@ app.post('/api/admin/activate-plan', requireAuth, (req, res) => {
         return res.status(403).json({ error: 'Permission denied. Only Master Admin can activate plans.' });
     }
 
-    const { requestId, username, days = 30 } = req.body || {};
+    const { requestId, username, days = 30, paymentType } = req.body || {};
     const targetUser = cleanEnvVal(username);
 
     if (!targetUser) {
@@ -602,13 +606,31 @@ app.post('/api/admin/activate-plan', requireAuth, (req, res) => {
 
     const daysToAdd = parseInt(days, 10) || 30;
 
-    // 1. Update User plan validity
+    let isExtraBusiness = paymentType === 'EXTRA_BUSINESS';
+    if (requestId) {
+        const requests = getPaymentRequests();
+        const reqItem = requests.find(r => r.id === requestId);
+        if (reqItem) {
+            if (reqItem.paymentType === 'EXTRA_BUSINESS') {
+                isExtraBusiness = true;
+            }
+            reqItem.status = 'APPROVED';
+            reqItem.approvedAt = new Date().toISOString();
+            reqItem.approvedBy = req.user;
+            savePaymentRequests(requests);
+        }
+    }
+
+    // 1. Update User plan validity and allowed businesses
     const users = getUsers();
     const userIndex = users.findIndex(u => u.username.toLowerCase() === targetUser.toLowerCase());
 
     let newExpiry = new Date();
     if (userIndex !== -1) {
         const u = users[userIndex];
+        if (isExtraBusiness) {
+            users[userIndex].allowedBusinesses = (u.allowedBusinesses || 1) + 1;
+        }
         let currentExpiry = new Date();
         if (u.planValidUntil && new Date(u.planValidUntil) > currentExpiry) {
             currentExpiry = new Date(u.planValidUntil);
@@ -692,11 +714,15 @@ app.get('/api/businesses', requireAuth, (req, res) => {
     const businesses = getBusinesses();
     // Admin sees all businesses; registered users see their own businesses (or public demo if none)
     if (req.isAdmin) {
-        return res.json({ success: true, businesses });
+        return res.json({ success: true, businesses, allowedBusinesses: 9999 });
     }
 
+    const users = getUsers();
+    const user = users.find(u => u.username.toLowerCase() === req.user.toLowerCase());
+    const allowed = (user && user.allowedBusinesses) ? user.allowedBusinesses : 1;
+
     const userBiz = businesses.filter(b => b.ownerUsername && b.ownerUsername.toLowerCase() === req.user.toLowerCase());
-    res.json({ success: true, businesses: userBiz });
+    res.json({ success: true, businesses: userBiz, allowedBusinesses: allowed });
 });
 
 app.post('/api/businesses', requireAuth, (req, res) => {
@@ -706,6 +732,26 @@ app.post('/api/businesses', requireAuth, (req, res) => {
     }
 
     const businesses = getBusinesses();
+
+    // Check limit for non-admin users: 1 business per plan unless upgraded
+    if (!req.isAdmin) {
+        const users = getUsers();
+        const user = users.find(u => u.username.toLowerCase() === req.user.toLowerCase());
+        const allowed = (user && user.allowedBusinesses) ? user.allowedBusinesses : 1;
+        const userBiz = businesses.filter(b => b.ownerUsername && b.ownerUsername.toLowerCase() === req.user.toLowerCase());
+
+        if (userBiz.length >= allowed) {
+            const settings = getPaymentSettings();
+            const price = settings.planAmount || '99';
+            return res.status(403).json({
+                error: `Aapke plan mein kewal ${allowed} business allowed hai. Extra business add karne ke liye ₹${price} plan buy karein.`,
+                requireUpgrade: true,
+                allowedBusinesses: allowed,
+                currentCount: userBiz.length,
+                planAmount: price
+            });
+        }
+    }
     const now = new Date();
     const validUntil = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // 1 Month Free Validity
 
