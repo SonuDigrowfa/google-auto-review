@@ -81,57 +81,71 @@
                 </p>
             </div>
 
-            <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 14px 0 10px;">
-
-            <!-- Language Switcher -->
-            <div style="text-align: center;">
-                <span style="font-size: 0.78rem; color: #64748b; font-weight: 600;">
-                    <i class="fa-solid fa-globe"></i> Language / भाषा:
-                </span>
-                <div class="lang-toggle" id="langButtons">
-                    <button class="lang-btn active" data-lang="English">English</button>
-                    <button class="lang-btn" data-lang="Hinglish">Hinglish</button>
-                    <button class="lang-btn" data-lang="Hindi">हिंदी</button>
+            <!-- Notice shown if business review collection is paused/disabled -->
+            <div id="disabledNotice" style="display: none; text-align: center; padding: 28px 12px 14px;">
+                <div style="width: 56px; height: 56px; background: #fef3c7; color: #d97706; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 14px;">
+                    <i class="fa-solid fa-circle-pause"></i>
                 </div>
+                <h3 style="font-size: 1.15rem; font-weight: 700; color: #1e293b; margin-bottom: 6px;">Reviews Temporarily Paused</h3>
+                <p style="font-size: 0.88rem; color: #64748b; line-height: 1.5; margin: 0 auto;">
+                    This review page is currently paused by the business. Online reviews are temporarily disabled. Thank you!
+                </p>
             </div>
 
-            <!-- What did you like? (Tags with Icons) -->
-            <div style="margin-top: 12px;">
-                <label style="font-size: 0.84rem; font-weight: 700; color: #334155; display: block; margin-bottom: 6px;">
-                    <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--primary);"></i> What made it special? (Tap to customize)
-                </label>
-                <div class="chips-container" id="sentimentChips">
-                    <!-- Populated dynamically with clean icons -->
-                </div>
-            </div>
+            <!-- Main Review Form Section -->
+            <div id="reviewFormSection">
+                <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 14px 0 10px;">
 
-            <!-- Review Box -->
-            <div class="review-box" style="margin-top: 16px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <span style="font-size: 0.78rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 0.5px;">
-                        <i class="fa-solid fa-robot"></i> AI Generated Review
+                <!-- Language Switcher -->
+                <div style="text-align: center;">
+                    <span style="font-size: 0.78rem; color: #64748b; font-weight: 600;">
+                        <i class="fa-solid fa-globe"></i> Language / भाषा:
                     </span>
-                    <button id="btnRefresh" style="background: none; border: none; font-size: 0.82rem; color: #475569; cursor: pointer; display: flex; align-items: center; gap: 4px; font-weight: 600; padding: 4px 8px; border-radius: 6px;">
-                        <i id="refreshIcon" class="fa-solid fa-rotate-right"></i> <span>New Draft</span>
-                    </button>
+                    <div class="lang-toggle" id="langButtons">
+                        <button class="lang-btn active" data-lang="English">English</button>
+                        <button class="lang-btn" data-lang="Hinglish">Hinglish</button>
+                        <button class="lang-btn" data-lang="Hindi">हिंदी</button>
+                    </div>
                 </div>
-                <textarea id="reviewText" class="review-textarea" placeholder="AI is drafting your review..."></textarea>
-                
-                <div class="review-status-bar">
-                    <span><i class="fa-solid fa-pen-nib"></i> You can edit this text</span>
-                    <span id="charCount">0 characters</span>
+
+                <!-- What did you like? (Tags with Icons) -->
+                <div style="margin-top: 12px;">
+                    <label style="font-size: 0.84rem; font-weight: 700; color: #334155; display: block; margin-bottom: 6px;">
+                        <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--primary);"></i> What made it special? (Tap to customize)
+                    </label>
+                    <div class="chips-container" id="sentimentChips">
+                        <!-- Populated dynamically with clean icons -->
+                    </div>
                 </div>
-            </div>
 
-            <!-- Action Button -->
-            <button id="btnSubmitGoogle" class="btn btn-primary btn-full btn-lg" style="margin-top: 14px; font-size: 1.02rem; font-weight: 700; letter-spacing: -0.2px;">
-                <span><i class="fa-solid fa-arrow-up-right-from-square"></i> 1-Tap: Post on Google Review</span>
-            </button>
+                <!-- Review Box -->
+                <div class="review-box" style="margin-top: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <span style="font-size: 0.78rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 0.5px;">
+                            <i class="fa-solid fa-robot"></i> AI Generated Review
+                        </span>
+                        <button id="btnRefresh" style="background: none; border: none; font-size: 0.82rem; color: #475569; cursor: pointer; display: flex; align-items: center; gap: 4px; font-weight: 600; padding: 4px 8px; border-radius: 6px;">
+                            <i id="refreshIcon" class="fa-solid fa-rotate-right"></i> <span>New Draft</span>
+                        </button>
+                    </div>
+                    <textarea id="reviewText" class="review-textarea" placeholder="AI is drafting your review..."></textarea>
+                    
+                    <div class="review-status-bar">
+                        <span><i class="fa-solid fa-pen-nib"></i> You can edit this text</span>
+                        <span id="charCount">0 characters</span>
+                    </div>
+                </div>
 
-            <div style="text-align: center; margin-top: 12px;">
-                <span style="font-size: 0.78rem; color: #64748b; font-weight: 500; line-height: 1.4; display: block;">
-                    <i class="fa-regular fa-lightbulb" style="color: var(--google-yellow);"></i> Text copy hokar direct <b>Google Write Review</b> box khulega!
-                </span>
+                <!-- Action Button -->
+                <button id="btnSubmitGoogle" class="btn btn-primary btn-full btn-lg" style="margin-top: 14px; font-size: 1.02rem; font-weight: 700; letter-spacing: -0.2px;">
+                    <span><i class="fa-solid fa-arrow-up-right-from-square"></i> 1-Tap: Post on Google Review</span>
+                </button>
+
+                <div style="text-align: center; margin-top: 12px;">
+                    <span style="font-size: 0.78rem; color: #64748b; font-weight: 500; line-height: 1.4; display: block;">
+                        <i class="fa-regular fa-lightbulb" style="color: var(--google-yellow);"></i> Text copy hokar direct <b>Google Write Review</b> box khulega!
+                    </span>
+                </div>
             </div>
         </div>
     </div>

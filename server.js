@@ -180,7 +180,7 @@ app.get('/api/businesses', requireAuth, (req, res) => {
 });
 
 app.post('/api/businesses', requireAuth, (req, res) => {
-    const { name, niche, googleLink, aiModel } = req.body;
+    const { name, niche, googleLink, aiModel, enabled } = req.body;
     if (!name || !niche || !googleLink) {
         return res.status(400).json({ error: 'Name, niche, and Google link are required' });
     }
@@ -192,6 +192,7 @@ app.post('/api/businesses', requireAuth, (req, res) => {
         niche: niche.trim(),
         googleLink: formatDirectReviewLink(googleLink),
         aiModel: aiModel || 'meta-llama/llama-3.3-70b-instruct',
+        enabled: enabled !== false,
         createdAt: new Date().toISOString()
     };
 
@@ -203,7 +204,7 @@ app.post('/api/businesses', requireAuth, (req, res) => {
 
 app.put('/api/businesses/:id', requireAuth, (req, res) => {
     const { id } = req.params;
-    const { name, niche, googleLink, aiModel } = req.body;
+    const { name, niche, googleLink, aiModel, enabled } = req.body;
 
     const businesses = getBusinesses();
     const index = businesses.findIndex(b => b.id === id);
@@ -217,11 +218,29 @@ app.put('/api/businesses/:id', requireAuth, (req, res) => {
         niche: niche ? niche.trim() : businesses[index].niche,
         googleLink: googleLink ? formatDirectReviewLink(googleLink) : businesses[index].googleLink,
         aiModel: aiModel || businesses[index].aiModel,
+        enabled: typeof enabled === 'boolean' ? enabled : (businesses[index].enabled !== false),
         updatedAt: new Date().toISOString()
     };
 
     saveBusinesses(businesses);
     res.json({ success: true, business: businesses[index] });
+});
+
+// Quick Enable/Disable Toggle Endpoint
+app.patch('/api/businesses/:id/toggle', requireAuth, (req, res) => {
+    const { id } = req.params;
+    const businesses = getBusinesses();
+    const index = businesses.findIndex(b => b.id === id);
+    if (index === -1) {
+        return res.status(404).json({ error: 'Business not found' });
+    }
+
+    const currentStatus = businesses[index].enabled !== false;
+    businesses[index].enabled = !currentStatus;
+    businesses[index].updatedAt = new Date().toISOString();
+
+    saveBusinesses(businesses);
+    res.json({ success: true, enabled: businesses[index].enabled, business: businesses[index] });
 });
 
 app.delete('/api/businesses/:id', requireAuth, (req, res) => {
@@ -246,7 +265,7 @@ app.get('/api/businesses/:id', (req, res) => {
     if (!biz) {
         return res.status(404).json({ error: 'Business not found' });
     }
-    // Return only necessary public info
+    // Return necessary public info including enabled status
     res.json({
         success: true,
         business: {
@@ -254,7 +273,8 @@ app.get('/api/businesses/:id', (req, res) => {
             name: biz.name,
             niche: biz.niche,
             googleLink: biz.googleLink,
-            aiModel: biz.aiModel
+            aiModel: biz.aiModel,
+            enabled: biz.enabled !== false
         }
     });
 });

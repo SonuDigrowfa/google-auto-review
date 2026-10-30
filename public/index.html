@@ -103,6 +103,18 @@
                         <form id="businessForm">
                             <input type="hidden" id="currentBizId" value="">
 
+                            <!-- Enable / Disable Toggle -->
+                            <div class="form-group" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: #f8fafc; border: 1.5px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 16px;">
+                                <div>
+                                    <label class="form-label" for="bizEnabledToggle" style="margin-bottom: 2px; cursor: pointer; font-weight: 700;">QR Status</label>
+                                    <span style="font-size: 0.8rem; color: var(--text-muted);" id="bizEnabledLabel">Active (Accepting reviews)</span>
+                                </div>
+                                <label class="switch" title="Toggle Enable / Disable">
+                                    <input type="checkbox" id="bizEnabledToggle" checked>
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+
                             <div class="form-group">
                                 <label class="form-label" for="bizName">Business Name *</label>
                                 <input type="text" id="bizName" class="form-input" placeholder="e.g. Royal Spice Restaurant & Cafe" required>
@@ -161,6 +173,11 @@
                         <h3 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 16px; color: #475569;">
                             <i class="fa-solid fa-file-invoice"></i> Printable Standee / Counter Preview
                         </h3>
+
+                        <!-- Warning banner shown if business is disabled -->
+                        <div id="disabledBanner" style="display: none; background: #fff7ed; border: 1.5px solid #fed7aa; color: #c2410c; padding: 10px 14px; border-radius: 10px; font-size: 0.82rem; margin-bottom: 14px; font-weight: 600;">
+                            <i class="fa-solid fa-triangle-exclamation"></i> This business QR is currently <b>DISABLED</b>. Customer scans will show that reviews are paused.
+                        </div>
 
                         <!-- Printable Standee -->
                         <div class="standee-frame" id="printableStandee">

@@ -109,6 +109,18 @@ document.addEventListener('DOMContentLoaded', async () => {
                 bizNiche = data.business.niche;
                 rawGoogleLink = data.business.googleLink;
                 aiModel = data.business.aiModel || aiModel;
+
+                // If business is disabled by owner, pause reviews
+                if (data.business.enabled === false) {
+                    const formSection = document.getElementById('reviewFormSection');
+                    const notice = document.getElementById('disabledNotice');
+                    if (formSection) formSection.style.display = 'none';
+                    if (notice) notice.style.display = 'block';
+                    document.getElementById('bizTitle').innerText = bizName;
+                    document.getElementById('bizSubtitle').innerText = bizNiche;
+                    document.getElementById('bizInitial').innerText = (bizName.trim()[0] || 'G').toUpperCase();
+                    return;
+                }
             }
         } catch (e) {
             console.warn('Could not fetch business by ID, using defaults', e);

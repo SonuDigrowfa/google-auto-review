@@ -5,6 +5,7 @@
     "niche": "Valet parking service",
     "googleLink": "https://search.google.com/local/writereview?placeid=ChIJNWW1_z37DDkR9Ah0jd77Ia8",
     "aiModel": "openai/gpt-4o-mini",
+    "enabled": true,
     "createdAt": "2026-10-30T06:10:43.579Z",
     "updatedAt": "2026-10-30T06:26:56.460Z"
   }

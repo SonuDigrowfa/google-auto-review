@@ -57,6 +57,15 @@ function setupEventListeners() {
         const link = `${window.location.origin}/review?id=${activeBusiness.id}`;
         window.open(link, '_blank');
     });
+
+    // Toggle switch live label and banner update
+    const toggle = document.getElementById('bizEnabledToggle');
+    if (toggle) {
+        toggle.addEventListener('change', (e) => {
+            const isEnabled = e.target.checked;
+            updateStatusBadgeAndBanner(isEnabled);
+        });
+    }
 }
 
 // Category Chips click handler
@@ -190,6 +199,39 @@ async function loadBusinesses() {
     }
 }
 
+// Update active badge and warning banner for current business
+function updateStatusBadgeAndBanner(isEnabled) {
+    const activeBadge = document.getElementById('activeBadge');
+    const disabledBanner = document.getElementById('disabledBanner');
+    const toggle = document.getElementById('bizEnabledToggle');
+    const toggleLabel = document.getElementById('bizEnabledLabel');
+
+    if (activeBadge) {
+        activeBadge.style.display = 'inline-block';
+        if (isEnabled) {
+            activeBadge.className = 'chip active';
+            activeBadge.innerHTML = '<i class="fa-solid fa-circle-check" style="color: #10b981;"></i> Active';
+        } else {
+            activeBadge.className = 'chip chip-disabled';
+            activeBadge.innerHTML = '<i class="fa-solid fa-circle-pause" style="color: #94a3b8;"></i> Disabled';
+        }
+    }
+
+    if (disabledBanner) {
+        disabledBanner.style.display = isEnabled ? 'none' : 'block';
+    }
+
+    if (toggle) {
+        toggle.checked = isEnabled;
+    }
+
+    if (toggleLabel) {
+        toggleLabel.innerText = isEnabled 
+            ? 'Active (Accepting reviews)' 
+            : 'Disabled (Reviews are paused)';
+    }
+}
+
 // Render the grid of businesses
 function renderBusinessList() {
     const grid = document.getElementById('bizListGrid');
@@ -201,15 +243,22 @@ function renderBusinessList() {
     }
 
     businesses.forEach(biz => {
+        const isEnabled = biz.enabled !== false;
         const card = document.createElement('div');
-        card.className = `biz-card ${activeBusiness && activeBusiness.id === biz.id ? 'active' : ''}`;
+        card.className = `biz-card ${activeBusiness && activeBusiness.id === biz.id ? 'active' : ''} ${!isEnabled ? 'is-disabled' : ''}`;
         card.innerHTML = `
             <div>
                 <div class="biz-card-top">
                     <div class="biz-card-name">${escapeHtml(biz.name)}</div>
-                    <span class="chip active" style="font-size: 0.72rem; padding: 2px 8px;">
-                        <i class="fa-solid fa-star" style="color: var(--google-yellow);"></i> 5.0
-                    </span>
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                        <span class="chip ${isEnabled ? 'active' : 'chip-disabled'}" style="font-size: 0.72rem; padding: 2px 8px;">
+                            <i class="fa-solid ${isEnabled ? 'fa-circle-check' : 'fa-circle-pause'}" style="color: ${isEnabled ? '#10b981' : '#94a3b8'};"></i>
+                            ${isEnabled ? 'Active' : 'Disabled'}
+                        </span>
+                        <span class="chip" style="font-size: 0.72rem; padding: 2px 8px;">
+                            <i class="fa-solid fa-star" style="color: var(--google-yellow);"></i> 5.0
+                        </span>
+                    </div>
                 </div>
                 <div class="biz-card-niche"><i class="fa-solid fa-tag"></i> ${escapeHtml(biz.niche)}</div>
             </div>
@@ -219,6 +268,10 @@ function renderBusinessList() {
                 </button>
                 <button class="btn btn-outline btn-xs" onclick="editBusinessById('${biz.id}')">
                     <i class="fa-solid fa-pen-to-square"></i> Edit
+                </button>
+                <button class="btn ${isEnabled ? 'btn-toggle-active' : 'btn-toggle-disabled'} btn-xs" onclick="toggleBusinessStatus('${biz.id}', event)" title="Click to ${isEnabled ? 'Disable' : 'Enable'}">
+                    <i class="fa-solid ${isEnabled ? 'fa-toggle-on' : 'fa-toggle-off'}"></i>
+                    ${isEnabled ? 'Enabled' : 'Disabled'}
                 </button>
                 <button class="btn btn-danger-outline btn-xs" onclick="deleteBusinessById('${biz.id}')">
                     <i class="fa-solid fa-trash"></i> Delete
@@ -243,12 +296,14 @@ function selectBusiness(biz) {
     document.getElementById('previewBizName').innerText = biz.name;
     document.getElementById('previewNiche').innerText = biz.niche;
 
+    const isEnabled = biz.enabled !== false;
+    updateStatusBadgeAndBanner(isEnabled);
+
     const modeIcon = document.getElementById('formModeIcon');
     modeIcon.className = 'fa-solid fa-pen-to-square';
     document.getElementById('formModeTitle').innerText = 'Edit Business Details';
     document.getElementById('btnSaveBiz').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> <span>Save Changes</span>';
     document.getElementById('btnCancelEdit').style.display = 'none';
-    document.getElementById('activeBadge').style.display = 'inline-block';
 
     renderBusinessList();
     updateQRPreview();
@@ -264,6 +319,34 @@ window.editBusinessById = function(id) {
     if (biz) {
         selectBusiness(biz);
         document.getElementById('businessForm').scrollIntoView({ behavior: 'smooth' });
+    }
+};
+
+window.toggleBusinessStatus = async function(id, event) {
+    if (event) event.stopPropagation();
+
+    try {
+        const res = await fetch(`/api/businesses/${id}/toggle`, {
+            method: 'PATCH',
+            headers: { 'Authorization': `Bearer ${currentToken}` }
+        });
+        const data = await res.json();
+        if (data.success) {
+            const biz = businesses.find(b => b.id === id);
+            if (biz) {
+                biz.enabled = data.enabled;
+            }
+            if (activeBusiness && activeBusiness.id === id) {
+                activeBusiness.enabled = data.enabled;
+                updateStatusBadgeAndBanner(data.enabled);
+            }
+            showToast(`<i class="fa-solid ${data.enabled ? 'fa-circle-check' : 'fa-circle-pause'}"></i> Business ${data.enabled ? 'Enabled' : 'Disabled'}`);
+            renderBusinessList();
+        } else {
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Failed to toggle status'));
+        }
+    } catch (e) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error toggling status');
     }
 };
 
@@ -302,6 +385,8 @@ function prepareAddNewBusiness() {
     document.getElementById('previewBizName').innerText = 'New Business';
     document.getElementById('previewNiche').innerText = 'Category';
 
+    updateStatusBadgeAndBanner(true);
+
     const modeIcon = document.getElementById('formModeIcon');
     modeIcon.className = 'fa-solid fa-plus';
     document.getElementById('formModeTitle').innerText = 'Add New Business QR Code';
@@ -324,8 +409,9 @@ async function handleSaveBusiness(e) {
     const googleLink = document.getElementById('googleLink').value.trim();
     const aiModel = document.getElementById('aiModel').value;
     const bizId = document.getElementById('currentBizId').value;
+    const enabled = document.getElementById('bizEnabledToggle') ? document.getElementById('bizEnabledToggle').checked : true;
 
-    const payload = { name, niche, googleLink, aiModel };
+    const payload = { name, niche, googleLink, aiModel, enabled };
 
     try {
         let res;
