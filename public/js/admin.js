@@ -5,6 +5,7 @@ let businesses = [];
 let activeBusiness = null;
 let qrInstance = null;
 let isCreatingNew = false;
+let currentSubscription = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
     initCategoryChips();
@@ -13,8 +14,63 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 function setupEventListeners() {
+    // Auth Tab switching (Login vs Register)
+    const tabLogin = document.getElementById('tabLogin');
+    const tabRegister = document.getElementById('tabRegister');
+    const loginForm = document.getElementById('loginForm');
+    const registerForm = document.getElementById('registerForm');
+
+    if (tabLogin && tabRegister) {
+        tabLogin.addEventListener('click', () => {
+            tabLogin.classList.add('active');
+            tabLogin.style.color = 'var(--primary)';
+            tabLogin.style.borderBottom = '3px solid var(--primary)';
+            tabRegister.classList.remove('active');
+            tabRegister.style.color = '#64748b';
+            tabRegister.style.borderBottom = '3px solid transparent';
+            loginForm.style.display = 'block';
+            registerForm.style.display = 'none';
+        });
+
+        tabRegister.addEventListener('click', () => {
+            tabRegister.classList.add('active');
+            tabRegister.style.color = 'var(--primary)';
+            tabRegister.style.borderBottom = '3px solid var(--primary)';
+            tabLogin.classList.remove('active');
+            tabLogin.style.color = '#64748b';
+            tabLogin.style.borderBottom = '3px solid transparent';
+            registerForm.style.display = 'block';
+            loginForm.style.display = 'none';
+        });
+    }
+
     // Login form
-    document.getElementById('loginForm').addEventListener('submit', handleLogin);
+    if (loginForm) loginForm.addEventListener('submit', handleLogin);
+
+    // Register form (1-Month Free)
+    if (registerForm) registerForm.addEventListener('submit', handleRegister);
+
+    // Renewal Modal Controls
+    const btnRenewPlan = document.getElementById('btnRenewPlan');
+    const renewalModal = document.getElementById('renewalModal');
+    const btnCloseRenewModal = document.getElementById('btnCloseRenewModal');
+    const renewForm = document.getElementById('renewForm');
+
+    if (btnRenewPlan && renewalModal) {
+        btnRenewPlan.addEventListener('click', () => {
+            renewalModal.style.display = 'flex';
+        });
+    }
+
+    if (btnCloseRenewModal && renewalModal) {
+        btnCloseRenewModal.addEventListener('click', () => {
+            renewalModal.style.display = 'none';
+        });
+    }
+
+    if (renewForm) {
+        renewForm.addEventListener('submit', handlePlanRenewal);
+    }
 
     // Business form submit (Create or Update)
     document.getElementById('businessForm').addEventListener('submit', handleSaveBusiness);
@@ -96,14 +152,71 @@ async function checkAuth() {
         });
         const data = await res.json();
         if (data.authenticated) {
+            if (data.subscription) {
+                renderSubscriptionBar(data.subscription);
+            }
             showDashboardView();
             await loadBusinesses();
+            await loadSubscription();
         } else {
             showLoginView();
         }
     } catch (err) {
         console.error('Auth check error:', err);
         showLoginView();
+    }
+}
+
+// Handle User Registration (1-Month Free Plan)
+async function handleRegister(e) {
+    e.preventDefault();
+    const username = document.getElementById('regUser').value.trim();
+    const businessName = document.getElementById('regBizName').value.trim();
+    const phone = document.getElementById('regPhone').value.trim();
+    const password = document.getElementById('regPass').value.trim();
+
+    try {
+        const res = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, businessName, phone, password })
+        });
+        const data = await res.json();
+
+        if (data.success && data.token) {
+            currentToken = data.token;
+            localStorage.setItem('admin_token', currentToken);
+            showToast('<i class="fa-solid fa-gift"></i> Registered! 1-Month Free Plan Activated');
+            
+            // Auto create business profile if provided
+            if (businessName) {
+                try {
+                    await fetch('/api/businesses', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${currentToken}`
+                        },
+                        body: JSON.stringify({
+                            name: businessName,
+                            niche: 'General Service',
+                            googleLink: 'https://www.google.com'
+                        })
+                    });
+                } catch (err) {}
+            }
+
+            if (data.subscription) {
+                renderSubscriptionBar(data.subscription);
+            }
+
+            showDashboardView();
+            await loadBusinesses();
+        } else {
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Registration failed'));
+        }
+    } catch (err) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Registration request failed');
     }
 }
 
@@ -125,13 +238,94 @@ async function handleLogin(e) {
             currentToken = data.token;
             localStorage.setItem('admin_token', currentToken);
             showToast('<i class="fa-solid fa-check"></i> Logged in successfully!');
+            if (data.subscription) {
+                renderSubscriptionBar(data.subscription);
+            }
             showDashboardView();
             await loadBusinesses();
+            await loadSubscription();
         } else {
             showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Invalid credentials'));
         }
     } catch (err) {
         showToast('<i class="fa-solid fa-triangle-exclamation"></i> Login request failed');
+    }
+}
+
+// Fetch and render Subscription details
+async function loadSubscription() {
+    try {
+        const res = await fetch('/api/plan/subscription', {
+            headers: { 'Authorization': `Bearer ${currentToken}` }
+        });
+        const data = await res.json();
+        if (data.success && data.subscription) {
+            renderSubscriptionBar(data.subscription);
+        }
+    } catch (e) {}
+}
+
+function renderSubscriptionBar(sub) {
+    currentSubscription = sub;
+    const planTitle = document.getElementById('planTitle');
+    const planBadge = document.getElementById('planBadge');
+    const planDaysLeft = document.getElementById('planDaysLeft');
+    const btnRenewPlan = document.getElementById('btnRenewPlan');
+
+    if (!planTitle || !planBadge) return;
+
+    planTitle.innerText = sub.planName || 'Monthly Plan';
+    
+    if (sub.isExpired) {
+        planBadge.className = 'chip chip-disabled';
+        planBadge.innerHTML = '<i class="fa-solid fa-circle-xmark" style="color: #ef4444;"></i> Expired';
+        if (planDaysLeft) planDaysLeft.innerHTML = '<span style="color: #ef4444;">Expired. Please renew for ₹99 to reactivate review pages.</span>';
+        if (btnRenewPlan) {
+            btnRenewPlan.innerHTML = '<i class="fa-solid fa-bolt"></i> <span>Reactivate Now (₹99)</span>';
+            btnRenewPlan.style.background = '#ef4444';
+        }
+    } else {
+        planBadge.className = 'chip active';
+        planBadge.innerHTML = `<i class="fa-solid fa-circle-check" style="color: #10b981;"></i> ${sub.status || 'Active'}`;
+        if (planDaysLeft) {
+            planDaysLeft.innerHTML = `<span style="color: #0f172a; font-weight: 700;">${sub.daysRemaining} days remaining</span> • After validity: <b>₹99/month</b>`;
+        }
+        if (btnRenewPlan) {
+            btnRenewPlan.innerHTML = '<i class="fa-solid fa-bolt"></i> <span>Renew Plan (₹99/mo)</span>';
+            btnRenewPlan.style.background = 'var(--primary)';
+        }
+    }
+}
+
+// Handle Plan Renewal (₹99/month)
+async function handlePlanRenewal(e) {
+    e.preventDefault();
+    const paymentMethod = document.getElementById('renewPaymentMethod').value;
+    const paymentRef = document.getElementById('renewRef').value.trim();
+
+    try {
+        const res = await fetch('/api/plan/renew', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${currentToken}`
+            },
+            body: JSON.stringify({ paymentMethod, paymentRef })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+            showToast('<i class="fa-solid fa-circle-check"></i> Plan renewed for 30 days! (₹99)');
+            document.getElementById('renewalModal').style.display = 'none';
+            if (data.subscription) {
+                renderSubscriptionBar(data.subscription);
+            }
+            await loadBusinesses();
+        } else {
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Renewal failed'));
+        }
+    } catch (err) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error processing renewal');
     }
 }
 

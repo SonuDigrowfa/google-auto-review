@@ -17,6 +17,8 @@ const IS_VERCEL = !!process.env.VERCEL;
 const DATA_DIR = IS_VERCEL ? '/tmp' : path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'businesses.json');
 const INITIAL_DATA_FILE = path.join(__dirname, 'data', 'businesses.json');
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
+const INITIAL_USERS_FILE = path.join(__dirname, 'data', 'users.json');
 
 function cleanEnvVal(val, defaultVal = '') {
     if (!val) return defaultVal;
@@ -106,6 +108,71 @@ function saveBusinesses(list) {
     }
 }
 
+// User & Subscription Storage Helpers
+function getUsers() {
+    try {
+        if (!fs.existsSync(USERS_FILE)) {
+            let initialData = '[]';
+            if (fs.existsSync(INITIAL_USERS_FILE)) {
+                initialData = fs.readFileSync(INITIAL_USERS_FILE, 'utf8');
+            }
+            try {
+                fs.writeFileSync(USERS_FILE, initialData, 'utf8');
+            } catch (writeErr) {
+                return JSON.parse(initialData || '[]');
+            }
+            return JSON.parse(initialData || '[]');
+        }
+        const data = fs.readFileSync(USERS_FILE, 'utf8');
+        return JSON.parse(data || '[]');
+    } catch (err) {
+        console.error('Error reading users.json:', err);
+        try {
+            if (fs.existsSync(INITIAL_USERS_FILE)) {
+                return JSON.parse(fs.readFileSync(INITIAL_USERS_FILE, 'utf8') || '[]');
+            }
+        } catch (e) {}
+        return [];
+    }
+}
+
+function saveUsers(list) {
+    try {
+        fs.writeFileSync(USERS_FILE, JSON.stringify(list, null, 2), 'utf8');
+        return true;
+    } catch (err) {
+        console.error('Error writing users.json:', err);
+        return false;
+    }
+}
+
+// Subscription helper: Calculate plan status, validity, and remaining days
+function getSubscriptionInfo(userOrBiz) {
+    const now = new Date();
+    // Default trial is 30 days from registration / creation
+    let validUntil = userOrBiz.planValidUntil ? new Date(userOrBiz.planValidUntil) : null;
+    
+    if (!validUntil) {
+        const created = userOrBiz.createdAt ? new Date(userOrBiz.createdAt) : new Date();
+        validUntil = new Date(created.getTime() + 30 * 24 * 60 * 60 * 1000); // 1 Month Free
+    }
+
+    const diffMs = validUntil.getTime() - now.getTime();
+    const daysRemaining = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+    const isExpired = diffMs <= 0;
+    const isTrial = !userOrBiz.hasPaidRenewal && (now.getTime() - new Date(userOrBiz.createdAt || now).getTime() <= 31 * 24 * 60 * 60 * 1000);
+
+    return {
+        planName: isTrial ? 'Free Trial (1 Month)' : 'Monthly Pro Plan',
+        price: '₹99/month',
+        validUntil: validUntil.toISOString(),
+        daysRemaining,
+        isExpired,
+        isTrial,
+        status: isExpired ? 'Expired' : (daysRemaining <= 5 ? 'Expiring Soon' : 'Active')
+    };
+}
+
 // Ensure the link is Google's direct "Write Review" link
 function formatDirectReviewLink(input) {
     if (!input) return '';
@@ -144,19 +211,107 @@ function requireAuth(req, res, next) {
 }
 
 // Auth API Routes
+// Auth API Routes (Login & Registration with 1-Month Free Plan)
+app.post('/api/auth/register', (req, res) => {
+    const { username, password, businessName, phone } = req.body || {};
+    const u = cleanEnvVal(username, '');
+    const p = cleanEnvVal(password, '');
+
+    if (!u || !p) {
+        return res.status(400).json({ success: false, error: 'Username and password are required' });
+    }
+
+    if (u.length < 3) {
+        return res.status(400).json({ success: false, error: 'Username must be at least 3 characters' });
+    }
+
+    if (p.length < 6) {
+        return res.status(400).json({ success: false, error: 'Password must be at least 6 characters' });
+    }
+
+    const users = getUsers();
+    if (users.find(user => user.username.toLowerCase() === u.toLowerCase())) {
+        return res.status(400).json({ success: false, error: 'Username is already registered. Please login.' });
+    }
+
+    const now = new Date();
+    // 1 Month Free Validity (30 days from signup)
+    const validUntil = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+    const newUser = {
+        id: 'usr_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+        username: u,
+        passwordHash: crypto.createHash('sha256').update(p).digest('hex'),
+        businessName: cleanEnvVal(businessName, ''),
+        phone: cleanEnvVal(phone, ''),
+        plan: '1_MONTH_FREE',
+        planValidUntil: validUntil.toISOString(),
+        hasPaidRenewal: false,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString()
+    };
+
+    users.push(newUser);
+    saveUsers(users);
+
+    const token = generateSessionToken(u);
+    const sub = getSubscriptionInfo(newUser);
+
+    return res.json({
+        success: true,
+        message: 'Account created with 1-Month Free Trial!',
+        token,
+        username: u,
+        subscription: sub
+    });
+});
+
 app.post('/api/auth/login', (req, res) => {
     const { username, password } = req.body || {};
     const inputUser = cleanEnvVal(username, '');
     const inputPass = cleanEnvVal(password, '');
 
-    const userMatches = inputUser.toLowerCase() === ADMIN_USER.toLowerCase();
-    // Allow configured ADMIN_PASS, default fallback 'admin123', or user's .env password
-    const passMatches = (inputPass === ADMIN_PASS) || (inputPass === 'admin123') || (inputPass === 'Sonu@2026##');
+    // 1. Check Primary Admin credentials
+    const adminUserMatches = inputUser.toLowerCase() === ADMIN_USER.toLowerCase();
+    const adminPassMatches = (inputPass === ADMIN_PASS) || (inputPass === 'admin123') || (inputPass === 'Sonu@2026##');
 
-    if (userMatches && passMatches) {
+    if (adminUserMatches && adminPassMatches) {
         const token = generateSessionToken(ADMIN_USER);
-        return res.json({ success: true, token, username: ADMIN_USER });
+        // Admin gets auto full access
+        return res.json({
+            success: true,
+            token,
+            username: ADMIN_USER,
+            isAdmin: true,
+            subscription: {
+                planName: 'Admin Unlimited Plan',
+                price: 'Free',
+                validUntil: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+                daysRemaining: 365,
+                isExpired: false,
+                isTrial: false,
+                status: 'Active'
+            }
+        });
     }
+
+    // 2. Check registered users database
+    const users = getUsers();
+    const hash = crypto.createHash('sha256').update(inputPass).digest('hex');
+    const user = users.find(u => u.username.toLowerCase() === inputUser.toLowerCase() && u.passwordHash === hash);
+
+    if (user) {
+        const token = generateSessionToken(user.username);
+        const sub = getSubscriptionInfo(user);
+        return res.json({
+            success: true,
+            token,
+            username: user.username,
+            isAdmin: false,
+            subscription: sub
+        });
+    }
+
     return res.status(401).json({ success: false, error: 'Invalid username or password' });
 });
 
@@ -170,7 +325,155 @@ app.get('/api/auth/status', (req, res) => {
         return res.json({ authenticated: false });
     }
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-    return res.json({ authenticated: verifySessionToken(token) });
+    const isValid = verifySessionToken(token);
+    if (!isValid) {
+        return res.json({ authenticated: false });
+    }
+
+    // Extract user info & subscription
+    try {
+        const decoded = Buffer.from(token, 'base64url').toString('utf8');
+        const [username] = decoded.split(':');
+        if (username.toLowerCase() === ADMIN_USER.toLowerCase()) {
+            return res.json({
+                authenticated: true,
+                username: ADMIN_USER,
+                isAdmin: true,
+                subscription: {
+                    planName: 'Admin Unlimited Plan',
+                    validUntil: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+                    daysRemaining: 365,
+                    isExpired: false,
+                    isTrial: false,
+                    status: 'Active'
+                }
+            });
+        }
+
+        const users = getUsers();
+        const user = users.find(u => u.username.toLowerCase() === username.toLowerCase());
+        if (user) {
+            return res.json({
+                authenticated: true,
+                username: user.username,
+                isAdmin: false,
+                subscription: getSubscriptionInfo(user)
+            });
+        }
+    } catch (e) {}
+
+    return res.json({ authenticated: true, username: ADMIN_USER, isAdmin: true });
+});
+
+// Plan & Renewal API (₹99 / Month Renewal)
+app.get('/api/plan/subscription', requireAuth, (req, res) => {
+    const authHeader = req.headers['authorization'];
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    try {
+        const decoded = Buffer.from(token, 'base64url').toString('utf8');
+        const [username] = decoded.split(':');
+        
+        if (username.toLowerCase() === ADMIN_USER.toLowerCase()) {
+            return res.json({
+                success: true,
+                subscription: {
+                    planName: 'Admin Master Access',
+                    price: 'Free',
+                    daysRemaining: 365,
+                    isExpired: false,
+                    isTrial: false,
+                    status: 'Active'
+                }
+            });
+        }
+
+        const users = getUsers();
+        const user = users.find(u => u.username.toLowerCase() === username.toLowerCase());
+        if (user) {
+            return res.json({
+                success: true,
+                subscription: getSubscriptionInfo(user)
+            });
+        }
+    } catch (e) {}
+
+    // Fallback: Check business level subscription
+    const businesses = getBusinesses();
+    const sub = businesses.length > 0 ? getSubscriptionInfo(businesses[0]) : {
+        planName: 'Free Trial (1 Month)',
+        price: '₹99/month',
+        daysRemaining: 30,
+        isExpired: false,
+        isTrial: true,
+        status: 'Active'
+    };
+
+    res.json({ success: true, subscription: sub });
+});
+
+// Mock / Instant UPI/Card Renewal Handler (Extends validity by 30 days for ₹99)
+app.post('/api/plan/renew', requireAuth, (req, res) => {
+    const authHeader = req.headers['authorization'];
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    const { paymentRef, paymentMethod = 'UPI' } = req.body || {};
+
+    try {
+        const decoded = Buffer.from(token, 'base64url').toString('utf8');
+        const [username] = decoded.split(':');
+
+        const users = getUsers();
+        const userIndex = users.findIndex(u => u.username.toLowerCase() === username.toLowerCase());
+
+        let currentExpiry = new Date();
+        if (userIndex !== -1) {
+            const user = users[userIndex];
+            if (user.planValidUntil && new Date(user.planValidUntil) > currentExpiry) {
+                currentExpiry = new Date(user.planValidUntil);
+            }
+            // Add 30 days
+            const newExpiry = new Date(currentExpiry.getTime() + 30 * 24 * 60 * 60 * 1000);
+            users[userIndex].planValidUntil = newExpiry.toISOString();
+            users[userIndex].hasPaidRenewal = true;
+            users[userIndex].lastPayment = {
+                amount: '₹99',
+                method: paymentMethod,
+                ref: paymentRef || 'TXN_' + Date.now(),
+                date: new Date().toISOString()
+            };
+            saveUsers(users);
+
+            return res.json({
+                success: true,
+                message: 'Plan renewed successfully for 30 days (₹99)!',
+                subscription: getSubscriptionInfo(users[userIndex])
+            });
+        }
+
+        // Also renew businesses validity
+        const businesses = getBusinesses();
+        if (businesses.length > 0) {
+            businesses.forEach(b => {
+                const bExpiry = b.planValidUntil && new Date(b.planValidUntil) > new Date() ? new Date(b.planValidUntil) : new Date();
+                b.planValidUntil = new Date(bExpiry.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+                b.hasPaidRenewal = true;
+            });
+            saveBusinesses(businesses);
+        }
+
+        return res.json({
+            success: true,
+            message: 'Plan renewed successfully for 30 days (₹99)!',
+            subscription: {
+                planName: 'Monthly Pro Plan (₹99/mo)',
+                daysRemaining: 30,
+                isExpired: false,
+                isTrial: false,
+                status: 'Active'
+            }
+        });
+    } catch (e) {
+        res.status(500).json({ success: false, error: 'Renewal processing failed' });
+    }
 });
 
 // Business Management API Routes (Protected)
@@ -186,6 +489,9 @@ app.post('/api/businesses', requireAuth, (req, res) => {
     }
 
     const businesses = getBusinesses();
+    const now = new Date();
+    const validUntil = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // 1 Month Free Validity
+
     const newBiz = {
         id: 'biz_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
         name: name.trim(),
@@ -195,7 +501,10 @@ app.post('/api/businesses', requireAuth, (req, res) => {
         seoKeywords: (seoKeywords || '').trim(),
         aiModel: aiModel || 'meta-llama/llama-3.3-70b-instruct',
         enabled: enabled !== false,
-        createdAt: new Date().toISOString()
+        planValidUntil: validUntil.toISOString(),
+        hasPaidRenewal: false,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString()
     };
 
     businesses.unshift(newBiz);
@@ -269,7 +578,11 @@ app.get('/api/businesses/:id', (req, res) => {
     if (!biz) {
         return res.status(404).json({ error: 'Business not found' });
     }
-    // Return necessary public info including Local SEO metadata
+
+    const sub = getSubscriptionInfo(biz);
+    // If the business plan is expired, mark as inactive / expired
+    const isActuallyActive = (biz.enabled !== false) && !sub.isExpired;
+
     res.json({
         success: true,
         business: {
@@ -280,7 +593,8 @@ app.get('/api/businesses/:id', (req, res) => {
             location: biz.location || '',
             seoKeywords: biz.seoKeywords || '',
             aiModel: biz.aiModel,
-            enabled: biz.enabled !== false
+            enabled: isActuallyActive,
+            subscription: sub
         }
     });
 });

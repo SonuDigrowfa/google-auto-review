@@ -146,12 +146,25 @@ document.addEventListener('DOMContentLoaded', async () => {
                 bizLocation = data.business.location || '';
                 bizKeywords = data.business.seoKeywords || '';
 
-                // If business is disabled by owner, pause reviews
+                // If business is disabled or plan expired, pause reviews
                 if (data.business.enabled === false) {
                     const formSection = document.getElementById('reviewFormSection');
                     const notice = document.getElementById('disabledNotice');
                     if (formSection) formSection.style.display = 'none';
-                    if (notice) notice.style.display = 'block';
+                    if (notice) {
+                        notice.style.display = 'block';
+                        if (data.business.subscription && data.business.subscription.isExpired) {
+                            notice.innerHTML = `
+                                <div style="width: 56px; height: 56px; background: #fee2e2; color: #dc2626; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 14px;">
+                                    <i class="fa-solid fa-clock-rotate-left"></i>
+                                </div>
+                                <h3 style="font-size: 1.15rem; font-weight: 700; color: #1e293b; margin-bottom: 6px;">Plan Validity Expired</h3>
+                                <p style="font-size: 0.88rem; color: #64748b; line-height: 1.5; margin: 0 auto;">
+                                    This QR review page is currently expired. Please contact the business owner or renew in admin panel (₹99/month).
+                                </p>
+                            `;
+                        }
+                    }
                     document.getElementById('bizTitle').innerText = bizName;
                     document.getElementById('bizSubtitle').innerText = bizNiche;
                     document.getElementById('bizInitial').innerText = (bizName.trim()[0] || 'G').toUpperCase();
