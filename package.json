@@ -1,10 +1,10 @@
 {
   "name": "google-review-qr-code",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Google Review QR Code Generator & AI Review Assistant",
+  "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node server.js"
   },
   "keywords": [],
   "author": "",

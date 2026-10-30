@@ -11,14 +11,48 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const DATA_FILE = path.join(__dirname, 'data', 'businesses.json');
+
+// Storage configuration: Use /tmp on Vercel/serverless environments to avoid read-only filesystem errors
+const IS_VERCEL = !!process.env.VERCEL;
+const DATA_DIR = IS_VERCEL ? '/tmp' : path.join(__dirname, 'data');
+const DATA_FILE = path.join(DATA_DIR, 'businesses.json');
+const INITIAL_DATA_FILE = path.join(__dirname, 'data', 'businesses.json');
 
 // Admin credentials
 const ADMIN_USER = process.env.ADMIN_USERNAME || 'admin';
 const ADMIN_PASS = process.env.ADMIN_PASSWORD || 'admin123';
+const SESSION_SECRET = process.env.SESSION_SECRET || ADMIN_PASS || 'google-review-secret-key-2026';
 
-// Active in-memory session tokens
-const activeSessions = new Set();
+// Stateless Session Token Helpers (compatible with Vercel serverless multi-instance lambdas)
+function generateSessionToken(username) {
+    const timestamp = Date.now();
+    const payload = `${username}:${timestamp}`;
+    const hmac = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('hex');
+    return Buffer.from(`${payload}:${hmac}`).toString('base64url');
+}
+
+function verifySessionToken(token) {
+    if (!token) return false;
+    try {
+        const decoded = Buffer.from(token, 'base64url').toString('utf8');
+        const parts = decoded.split(':');
+        if (parts.length !== 3) return false;
+        const [username, timestamp, signature] = parts;
+
+        if (username !== ADMIN_USER) return false;
+
+        const age = Date.now() - parseInt(timestamp, 10);
+        // Valid for 7 days
+        if (isNaN(age) || age < 0 || age > 7 * 24 * 60 * 60 * 1000) {
+            return false;
+        }
+
+        const expectedHmac = crypto.createHmac('sha256', SESSION_SECRET).update(`${username}:${timestamp}`).digest('hex');
+        return signature === expectedHmac;
+    } catch (e) {
+        return false;
+    }
+}
 
 app.use(cors());
 app.use(express.json());
@@ -28,13 +62,27 @@ app.use(express.static(path.join(__dirname, 'public')));
 function getBusinesses() {
     try {
         if (!fs.existsSync(DATA_FILE)) {
-            fs.writeFileSync(DATA_FILE, '[]', 'utf8');
-            return [];
+            let initialData = '[]';
+            if (fs.existsSync(INITIAL_DATA_FILE)) {
+                initialData = fs.readFileSync(INITIAL_DATA_FILE, 'utf8');
+            }
+            try {
+                fs.writeFileSync(DATA_FILE, initialData, 'utf8');
+            } catch (writeErr) {
+                console.warn('Could not write initial data to', DATA_FILE, writeErr.message);
+                return JSON.parse(initialData || '[]');
+            }
+            return JSON.parse(initialData || '[]');
         }
         const data = fs.readFileSync(DATA_FILE, 'utf8');
         return JSON.parse(data || '[]');
     } catch (err) {
         console.error('Error reading businesses.json:', err);
+        try {
+            if (fs.existsSync(INITIAL_DATA_FILE)) {
+                return JSON.parse(fs.readFileSync(INITIAL_DATA_FILE, 'utf8') || '[]');
+            }
+        } catch (e) {}
         return [];
     }
 }
@@ -80,7 +128,7 @@ function requireAuth(req, res, next) {
         return res.status(401).json({ error: 'Unauthorized: No token provided' });
     }
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (!activeSessions.has(token)) {
+    if (!verifySessionToken(token)) {
         return res.status(401).json({ error: 'Unauthorized: Invalid or expired session' });
     }
     next();
@@ -88,21 +136,15 @@ function requireAuth(req, res, next) {
 
 // Auth API Routes
 app.post('/api/auth/login', (req, res) => {
-    const { username, password } = req.body;
+    const { username, password } = req.body || {};
     if (username === ADMIN_USER && password === ADMIN_PASS) {
-        const token = crypto.randomBytes(32).toString('hex');
-        activeSessions.add(token);
+        const token = generateSessionToken(username);
         return res.json({ success: true, token, username: ADMIN_USER });
     }
     return res.status(401).json({ success: false, error: 'Invalid username or password' });
 });
 
 app.post('/api/auth/logout', (req, res) => {
-    const authHeader = req.headers['authorization'];
-    if (authHeader) {
-        const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-        activeSessions.delete(token);
-    }
     res.json({ success: true, message: 'Logged out successfully' });
 });
 
@@ -112,7 +154,7 @@ app.get('/api/auth/status', (req, res) => {
         return res.json({ authenticated: false });
     }
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-    return res.json({ authenticated: activeSessions.has(token) });
+    return res.json({ authenticated: verifySessionToken(token) });
 });
 
 // Business Management API Routes (Protected)
@@ -371,11 +413,15 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-app.listen(PORT, () => {
-    console.log(`=================================================`);
-    console.log(`🚀 Google Review AI Booster is running on:`);
-    console.log(`👉 Admin Dashboard & Login:    http://localhost:${PORT}`);
-    console.log(`👉 Customer Review Test Page:   http://localhost:${PORT}/review`);
-    console.log(`🔑 Admin Login: Username: ${ADMIN_USER} | Password: ${ADMIN_PASS}`);
-    console.log(`=================================================`);
-});
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`=================================================`);
+        console.log(`🚀 Google Review AI Booster is running on:`);
+        console.log(`👉 Admin Dashboard & Login:    http://localhost:${PORT}`);
+        console.log(`👉 Customer Review Test Page:   http://localhost:${PORT}/review`);
+        console.log(`🔑 Admin Login: Username: ${ADMIN_USER} | Password: ${ADMIN_PASS}`);
+        console.log(`=================================================`);
+    });
+}
+
+module.exports = app;
