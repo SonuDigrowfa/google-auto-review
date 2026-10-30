@@ -140,6 +140,16 @@ function setupEventListeners() {
     });
     document.getElementById('googleLink').addEventListener('input', updateQRPreview);
 
+    // HD Poster & QR Download Actions
+    const btnDownloadPng = document.getElementById('btnDownloadPng');
+    if (btnDownloadPng) btnDownloadPng.addEventListener('click', downloadStandeeAsPng);
+
+    const btnDownloadPdf = document.getElementById('btnDownloadPdf');
+    if (btnDownloadPdf) btnDownloadPdf.addEventListener('click', downloadStandeeAsPdf);
+
+    const btnDownloadQr = document.getElementById('btnDownloadQr');
+    if (btnDownloadQr) btnDownloadQr.addEventListener('click', downloadQrOnly);
+
     // Print standee
     document.getElementById('btnPrint').addEventListener('click', () => {
         window.print();
@@ -1002,7 +1012,7 @@ async function handleSaveBusiness(e) {
     }
 }
 
-// Update the QR code inside the preview card
+// Update the QR code inside the preview card (High-Definition Retina 360px rendered into 180px)
 function updateQRPreview() {
     if (!activeBusiness && !document.getElementById('currentBizId').value) {
         return;
@@ -1015,12 +1025,148 @@ function updateQRPreview() {
 
     qrInstance = new QRCode(qrContainer, {
         text: reviewUrl,
-        width: 170,
-        height: 170,
-        colorDark: '#1e293b',
+        width: 360,
+        height: 360,
+        colorDark: '#0f172a',
         colorLight: '#ffffff',
         correctLevel: QRCode.CorrectLevel.H
     });
+}
+
+// Download High-Definition Standee Poster as PNG
+async function downloadStandeeAsPng() {
+    const standee = document.getElementById('printableStandee');
+    if (!standee) return;
+
+    if (!activeBusiness && !document.getElementById('currentBizId').value) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Please select or create a business first');
+        return;
+    }
+
+    const bizName = (activeBusiness ? activeBusiness.name : document.getElementById('bizName').value) || 'Business';
+    const safeName = bizName.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    showToast('<i class="fa-solid fa-spinner fa-spin"></i> Generating HD PNG Poster (300 DPI)...');
+
+    try {
+        const canvas = await html2canvas(standee, {
+            scale: 3, // 3x Ultra-High Definition
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            logging: false
+        });
+
+        const link = document.createElement('a');
+        link.download = `${safeName}_Standee_HD.png`;
+        link.href = canvas.toDataURL('image/png', 1.0);
+        link.click();
+
+        showToast('<i class="fa-solid fa-circle-check"></i> HD PNG Standee downloaded!');
+    } catch (err) {
+        console.error('PNG download error:', err);
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error downloading PNG');
+    }
+}
+
+// Download High-Definition Standee Poster as PDF (Print-Ready A4)
+async function downloadStandeeAsPdf() {
+    const standee = document.getElementById('printableStandee');
+    if (!standee) return;
+
+    if (!activeBusiness && !document.getElementById('currentBizId').value) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Please select or create a business first');
+        return;
+    }
+
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> PDF generator loading, please retry');
+        return;
+    }
+
+    const bizName = (activeBusiness ? activeBusiness.name : document.getElementById('bizName').value) || 'Business';
+    const safeName = bizName.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    showToast('<i class="fa-solid fa-spinner fa-spin"></i> Generating HD PDF Poster...');
+
+    try {
+        const canvas = await html2canvas(standee, {
+            scale: 3, // High Resolution
+            useCORS: true,
+            backgroundColor: '#ffffff',
+            logging: false
+        });
+
+        const imgData = canvas.toDataURL('image/png', 1.0);
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF('p', 'mm', 'a4'); // A4: 210mm x 297mm
+
+        const pageWidth = 210;
+        const pageHeight = 297;
+        const imgWidth = 160; // 160mm width with 25mm margins
+        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+        const xOffset = (pageWidth - imgWidth) / 2;
+        const yOffset = Math.max(16, (pageHeight - imgHeight) / 2);
+
+        pdf.addImage(imgData, 'PNG', xOffset, yOffset, imgWidth, imgHeight, undefined, 'FAST');
+        pdf.save(`${safeName}_Standee_HD.pdf`);
+
+        showToast('<i class="fa-solid fa-circle-check"></i> HD PDF Standee downloaded!');
+    } catch (err) {
+        console.error('PDF download error:', err);
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error downloading PDF');
+    }
+}
+
+// Download Raw QR Code in Ultra HD 1024x1024 PNG
+async function downloadQrOnly() {
+    if (!activeBusiness && !document.getElementById('currentBizId').value) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Please select or save a business first');
+        return;
+    }
+
+    const bizId = activeBusiness ? activeBusiness.id : document.getElementById('currentBizId').value;
+    const bizName = (activeBusiness ? activeBusiness.name : document.getElementById('bizName').value) || 'Business';
+    const safeName = bizName.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const reviewUrl = `${window.location.origin}/review?id=${bizId}`;
+
+    showToast('<i class="fa-solid fa-spinner fa-spin"></i> Generating 1024px Ultra HD QR Code...');
+
+    try {
+        const tempDiv = document.createElement('div');
+        tempDiv.style.position = 'absolute';
+        tempDiv.style.left = '-9999px';
+        document.body.appendChild(tempDiv);
+
+        new QRCode(tempDiv, {
+            text: reviewUrl,
+            width: 1024,
+            height: 1024,
+            colorDark: '#0f172a',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.H
+        });
+
+        setTimeout(() => {
+            const canvas = tempDiv.querySelector('canvas');
+            const img = tempDiv.querySelector('img');
+            const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : null);
+
+            if (dataUrl) {
+                const link = document.createElement('a');
+                link.download = `${safeName}_QRCode_1024HD.png`;
+                link.href = dataUrl;
+                link.click();
+                showToast('<i class="fa-solid fa-circle-check"></i> 1024px Ultra HD QR downloaded!');
+            } else {
+                showToast('<i class="fa-solid fa-triangle-exclamation"></i> Could not generate QR image');
+            }
+
+            document.body.removeChild(tempDiv);
+        }, 150);
+    } catch (e) {
+        console.error('QR download error:', e);
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error downloading QR Code');
+    }
 }
 
 function showToast(htmlMessage) {
