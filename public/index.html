@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Google Review AI QR Generator & Admin</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+    <header class="app-header">
+        <div class="container header-content">
+            <div class="logo-area">
+                <div class="google-dots">
+                    <span class="dot blue"></span>
+                    <span class="dot red"></span>
+                    <span class="dot yellow"></span>
+                    <span class="dot green"></span>
+                </div>
+                <h1 class="app-title">Google Review AI Booster</h1>
+                <span class="badge-ai">Admin Portal</span>
+            </div>
+            <div id="headerAuthArea">
+                <!-- Logged in status or Login button -->
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- 1. LOGIN SECTION (Shown if not logged in) -->
+        <div id="loginSection" class="login-section" style="display: none;">
+            <div class="card" style="box-shadow: 0 15px 35px rgba(0,0,0,0.08);">
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <div style="font-size: 2.2rem; margin-bottom: 8px;">🔐</div>
+                    <h2 class="card-title" style="justify-content: center;">Admin Login</h2>
+                    <p class="card-subtitle" style="margin-bottom: 0;">Sign in to manage multiple QR codes & businesses</p>
+                </div>
+
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label class="form-label" for="loginUser">Username</label>
+                        <input type="text" id="loginUser" class="form-input" placeholder="admin" value="admin" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="loginPass">Password</label>
+                        <input type="password" id="loginPass" class="form-input" placeholder="••••••••" value="admin123" required>
+                        <span class="form-hint">Default: <code>admin</code> / <code>admin123</code> (configured in .env)</span>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-full btn-lg" style="margin-top: 10px;">
+                        <span>🚀 Sign In</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 2. MAIN DASHBOARD SECTION (Shown when logged in) -->
+        <div id="dashboardSection" style="display: none;">
+            
+            <!-- SAVED BUSINESSES DRAWER -->
+            <div class="card biz-list-container">
+                <div class="biz-list-header">
+                    <div>
+                        <h2 class="card-title" style="margin-bottom: 2px;">
+                            <span>🏢</span> Saved QR Businesses
+                        </h2>
+                        <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">
+                            Manage multiple businesses. Click any business to view and print its QR poster.
+                        </p>
+                    </div>
+                    <button id="btnAddNewBiz" class="btn btn-primary">
+                        <span>➕ Add New Business</span>
+                    </button>
+                </div>
+
+                <!-- Grid of saved businesses -->
+                <div id="bizListGrid" class="biz-list-grid">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- ACTIVE BUSINESS EDIT & PREVIEW GRID -->
+            <div class="grid-2">
+                <!-- Form Column -->
+                <div class="form-column">
+                    <div class="card">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <h2 class="card-title" style="margin-bottom: 0;">
+                                <span id="formModeIcon">✏️</span> <span id="formModeTitle">Edit Business Details</span>
+                            </h2>
+                            <span id="activeBadge" class="chip active" style="font-size: 0.75rem;">Active</span>
+                        </div>
+                        <p class="card-subtitle">
+                            Configure business information and Google Review write link.
+                        </p>
+
+                        <form id="businessForm">
+                            <input type="hidden" id="currentBizId" value="">
+
+                            <div class="form-group">
+                                <label class="form-label" for="bizName">Business Name *</label>
+                                <input type="text" id="bizName" class="form-input" placeholder="e.g. Royal Spice Restaurant & Cafe" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label">Business Category / Niche *</label>
+                                <input type="text" id="bizNiche" class="form-input" placeholder="e.g. Restaurant & Dine-in" required>
+                                
+                                <!-- Quick Category Chips -->
+                                <div class="chips-container" id="categoryChips">
+                                    <span class="chip" data-niche="Restaurant & Dine-in">🍽️ Restaurant</span>
+                                    <span class="chip" data-niche="Cafe & Bakery">☕ Cafe</span>
+                                    <span class="chip" data-niche="Salon, Spa & Haircut">💇 Salon & Spa</span>
+                                    <span class="chip" data-niche="Dental & Medical Clinic">🩺 Clinic / Doctor</span>
+                                    <span class="chip" data-niche="Fitness & Gym Center">💪 Gym & Fitness</span>
+                                    <span class="chip" data-niche="Car Repair & Auto Care">🚗 Car Service</span>
+                                    <span class="chip" data-niche="Retail & Clothing Store">🛍️ Retail Store</span>
+                                    <span class="chip" data-niche="Hotel & Resort">🏨 Hotel</span>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="googleLink">Google Review URL / Place ID *</label>
+                                <input type="text" id="googleLink" class="form-input" placeholder="e.g. https://g.page/r/.../review or Place ID (ChIJ...)" required>
+                                <span class="form-hint">
+                                    💡 <b>Direct Review Box:</b> Google Business Profile me <b>"Ask for reviews"</b> ka short link dalein, ya Place ID dalein. Customer seedha Google Write Review box me jayega!
+                                </span>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="aiModel">AI Model</label>
+                                <select id="aiModel" class="form-select">
+                                    <option value="meta-llama/llama-3.3-70b-instruct" selected>Llama 3.3 70B Instruct (Recommended - Fast & Natural)</option>
+                                    <option value="openai/gpt-4o-mini">GPT-4o Mini</option>
+                                    <option value="google/gemini-2.5-flash">Gemini 2.5 Flash</option>
+                                    <option value="mistralai/mistral-7b-instruct:free">Mistral 7B (Free)</option>
+                                </select>
+                            </div>
+
+                            <div style="display: flex; gap: 10px; margin-top: 14px;">
+                                <button type="submit" id="btnSaveBiz" class="btn btn-primary" style="flex: 2;">
+                                    <span>💾 Save Changes</span>
+                                </button>
+                                <button type="button" id="btnCancelEdit" class="btn btn-outline" style="flex: 1; display: none;">
+                                    Cancel
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Preview & Standee Column -->
+                <div class="preview-column">
+                    <div class="poster-preview-card">
+                        <h3 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 16px; color: #475569;">
+                            📄 Printable Standee / Counter Preview
+                        </h3>
+
+                        <!-- Printable Standee -->
+                        <div class="standee-frame" id="printableStandee">
+                            <div class="standee-biz-name" id="previewBizName">Business Name</div>
+                            <div class="standee-niche" id="previewNiche">Category</div>
+
+                            <div class="stars-row">
+                                ★★★★★
+                            </div>
+
+                            <p style="font-size: 0.9rem; font-weight: 700; color: #334155; margin-bottom: 12px;">
+                                ⭐ Love our service? Leave us a review! ⭐
+                            </p>
+
+                            <!-- QR Code Container -->
+                            <div id="qrcode" style="display: flex; justify-content: center; margin-bottom: 12px;"></div>
+
+                            <div class="standee-cta">📲 Scan with Phone Camera</div>
+                            <p class="standee-subtext">
+                                AI drafts a 5-star review in 2 seconds & 1-tap submits to Google!
+                            </p>
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="poster-actions">
+                            <button id="btnPrint" class="btn btn-primary" style="flex: 1;">
+                                🖨️ Print Standee
+                            </button>
+                            <button id="btnCopyLink" class="btn btn-outline" style="flex: 1;">
+                                📋 Copy Link
+                            </button>
+                            <button id="btnTest" class="btn btn-outline" style="flex: 1;">
+                                🚀 Test Page
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Workflow Guide -->
+            <section class="card" style="margin-top: 32px;">
+                <h3 class="card-title">ℹ️ System Workflow & Security</h3>
+                <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6; margin-top: 8px;">
+                    Aap jitne chahe utne businesses save kar sakte hain (e.g. Sweet Shop, Cafe, Gym, Salon, Clinic). Har business ka apna unique QR code hoga jo uske specific niche ke mutabiq natural 5-star review auto-write karega aur bina kisi beech ke popup ke seedha Google ke Write Review box me redirect karega!
+                </p>
+            </section>
+        </div>
+    </main>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="/js/admin.js"></script>
+</body>
+</html>

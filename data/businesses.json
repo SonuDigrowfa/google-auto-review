@@ -1,0 +1,18 @@
+[
+  {
+    "id": "biz_default_1",
+    "name": "Royal Spice Restaurant & Cafe",
+    "niche": "Restaurant & Dine-in",
+    "googleLink": "https://search.google.com/local/writereview?placeid=ChIJN1t_tDeuEmsRUsoyG83frY4",
+    "aiModel": "meta-llama/llama-3.3-70b-instruct",
+    "createdAt": "2026-10-30T10:00:00.000Z"
+  },
+  {
+    "id": "biz_default_2",
+    "name": "SmileCare Dental & Implant Clinic",
+    "niche": "Dental & Medical Clinic",
+    "googleLink": "https://search.google.com/local/writereview?placeid=ChIJrTLr-GyuEmsRBfy61i59si0",
+    "aiModel": "meta-llama/llama-3.3-70b-instruct",
+    "createdAt": "2026-10-30T10:05:00.000Z"
+  }
+]
