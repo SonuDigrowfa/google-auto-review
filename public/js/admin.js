@@ -408,17 +408,12 @@ async function openRenewalModal(options = {}) {
 
             const modalTitleText = document.getElementById('modalTitleText');
             if (modalTitleText) {
-                modalTitleText.innerText = isExtraBusiness ? `Buy Extra Business Slot (₹${amount})` : `Pay ₹${amount} via UPI QR`;
-            }
-
-            const modalSubtitleText = document.getElementById('modalSubtitleText');
-            if (modalSubtitleText) {
-                modalSubtitleText.innerText = isExtraBusiness ? 'Scan QR to add 1 additional business slot to your account' : 'Scan QR with GPay / PhonePe / Paytm to renew';
+                modalTitleText.innerHTML = isExtraBusiness ? `Buy Extra Slot <span id="modalAmountSpan" style="color: #10b981;">₹${amount}</span>` : `Scan & Pay <span id="modalAmountSpan" style="color: #10b981;">₹${amount}</span>`;
             }
 
             const modalPlanTypeDesc = document.getElementById('modalPlanTypeDesc');
             if (modalPlanTypeDesc) {
-                modalPlanTypeDesc.innerText = isExtraBusiness ? '(Extra Business Slot)' : '(Monthly Plan)';
+                modalPlanTypeDesc.innerText = isExtraBusiness ? 'Add 1 Additional Business' : 'Instant plan activation via UPI QR';
             }
 
             if (data.settings.qrImage) {
