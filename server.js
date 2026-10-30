@@ -218,6 +218,8 @@ function savePaymentRequests(list) {
 
 // Subscription helper: Calculate plan status, validity, and remaining days
 function getSubscriptionInfo(userOrBiz) {
+    const settings = getPaymentSettings();
+    const currentPrice = settings.planAmount || '99';
     const now = new Date();
     // Default trial is 30 days from registration / creation
     let validUntil = userOrBiz.planValidUntil ? new Date(userOrBiz.planValidUntil) : null;
@@ -234,7 +236,8 @@ function getSubscriptionInfo(userOrBiz) {
 
     return {
         planName: isTrial ? 'Free Trial (1 Month)' : 'Monthly Pro Plan',
-        price: '₹99/month',
+        price: `₹${currentPrice}/month`,
+        planAmount: currentPrice,
         validUntil: validUntil.toISOString(),
         daysRemaining,
         isExpired,
@@ -472,9 +475,11 @@ app.get('/api/plan/subscription', requireAuth, (req, res) => {
 
     // Fallback: Check business level subscription
     const businesses = getBusinesses();
+    const settings = getPaymentSettings();
     const sub = businesses.length > 0 ? getSubscriptionInfo(businesses[0]) : {
         planName: 'Free Trial (1 Month)',
-        price: '₹99/month',
+        price: `₹${settings.planAmount || '99'}/month`,
+        planAmount: settings.planAmount || '99',
         daysRemaining: 30,
         isExpired: false,
         isTrial: true,

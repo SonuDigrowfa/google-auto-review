@@ -43,7 +43,7 @@
                         First 1 Month Free Trial!
                     </div>
                     <div style="font-size: 0.82rem; color: #475569; margin-top: 2px;">
-                        Then only <b>₹99/month</b>. Cancel or renew anytime.
+                        Then only <b id="authBannerPrice">₹99/month</b>. Cancel or renew anytime.
                     </div>
                 </div>
 
@@ -97,7 +97,7 @@
                     </div>
 
                     <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 10px; margin-bottom: 14px; font-size: 0.8rem; color: #475569;">
-                        <i class="fa-solid fa-circle-check" style="color: #10b981;"></i> <b>Plan Selected:</b> 30 Days Free Trial Activated on Signup. After 30 days: ₹99/month renewal.
+                        <i class="fa-solid fa-circle-check" style="color: #10b981;"></i> <b>Plan Selected:</b> 30 Days Free Trial Activated on Signup. After 30 days: <b id="regPlanPriceText">₹99/month</b> renewal.
                     </div>
 
                     <button type="submit" class="btn btn-primary btn-full btn-lg">
@@ -124,13 +124,13 @@
                                 <span id="planBadge" class="chip active" style="font-size: 0.72rem; padding: 2px 8px;">Active</span>
                             </div>
                             <p id="planSubtext" style="font-size: 0.82rem; color: #64748b; margin: 2px 0 0 0;">
-                                Validity: <b id="planDaysLeft" style="color: #0f172a;">30 days remaining</b> • Post-trial price: <b>₹99/month</b>
+                                Validity: <b id="planDaysLeft" style="color: #0f172a;">30 days remaining</b> • Post-trial price: <b id="planMonthlyPriceText">₹99/month</b>
                             </p>
                         </div>
                     </div>
                     <div style="display: flex; gap: 10px; align-items: center;">
                         <button id="btnRenewPlan" class="btn btn-primary" style="padding: 8px 16px; font-size: 0.88rem;">
-                            <i class="fa-solid fa-qrcode"></i> <span>Pay / Renew Plan (₹99)</span>
+                            <i class="fa-solid fa-qrcode"></i> <span id="btnRenewText">Pay / Renew Plan (₹99)</span>
                         </button>
                     </div>
                 </div>
@@ -395,7 +395,7 @@
                 <div style="width: 54px; height: 54px; background: #eff6ff; color: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; margin: 0 auto 10px;">
                     <i class="fa-solid fa-qrcode"></i>
                 </div>
-                <h3 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin-bottom: 4px;">Pay ₹99 via UPI QR</h3>
+                <h3 id="modalTitleText" style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin-bottom: 4px;">Pay ₹99 via UPI QR</h3>
                 <p style="font-size: 0.85rem; color: #64748b; margin: 0;">Scan QR with GPay / PhonePe / Paytm to renew</p>
             </div>
 
@@ -405,7 +405,7 @@
                     <img id="modalUpiQrImg" src="" alt="UPI QR Code" style="width: 190px; height: 190px; border-radius: 12px; border: 3px solid white; box-shadow: 0 4px 10px rgba(0,0,0,0.08);">
                 </div>
                 <div style="font-size: 1.1rem; font-weight: 800; color: #0f172a; margin-bottom: 4px;">
-                    Amount: <span style="color: #10b981;">₹99</span> (Monthly Plan)
+                    Amount: <span style="color: #10b981;" id="modalAmountSpan">₹99</span> (Monthly Plan)
                 </div>
                 <div style="font-size: 0.85rem; color: #475569; display: flex; align-items: center; justify-content: center; gap: 6px;">
                     <span>UPI ID:</span> <b id="modalUpiIdText">loading...</b>

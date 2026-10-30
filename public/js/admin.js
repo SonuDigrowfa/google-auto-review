@@ -16,8 +16,23 @@ function copyToClipboard(text, msg = 'Copied to clipboard!') {
 document.addEventListener('DOMContentLoaded', async () => {
     initCategoryChips();
     setupEventListeners();
+    await loadPublicPriceSettings();
     await checkAuth();
 });
+
+async function loadPublicPriceSettings() {
+    try {
+        const res = await fetch('/api/payment/settings');
+        const data = await res.json();
+        if (data.success && data.settings) {
+            const amount = data.settings.planAmount || '99';
+            const authBannerPrice = document.getElementById('authBannerPrice');
+            if (authBannerPrice) authBannerPrice.innerText = `₹${amount}/month`;
+            const regPlanPriceText = document.getElementById('regPlanPriceText');
+            if (regPlanPriceText) regPlanPriceText.innerText = `₹${amount}/month`;
+        }
+    } catch (e) {}
+}
 
 function setupEventListeners() {
     // Auth Tab switching (Login vs Register)
@@ -308,27 +323,34 @@ function renderSubscriptionBar(sub) {
     const planBadge = document.getElementById('planBadge');
     const planDaysLeft = document.getElementById('planDaysLeft');
     const btnRenewPlan = document.getElementById('btnRenewPlan');
+    const planMonthlyPriceText = document.getElementById('planMonthlyPriceText');
+    const btnRenewText = document.getElementById('btnRenewText');
 
     if (!planTitle || !planBadge) return;
 
     planTitle.innerText = sub.planName || 'Monthly Plan';
+    const amount = sub.planAmount || '99';
     
+    if (planMonthlyPriceText) {
+        planMonthlyPriceText.innerText = `₹${amount}/month`;
+    }
+
     if (sub.isExpired) {
         planBadge.className = 'chip chip-disabled';
         planBadge.innerHTML = '<i class="fa-solid fa-circle-xmark" style="color: #ef4444;"></i> Expired';
-        if (planDaysLeft) planDaysLeft.innerHTML = '<span style="color: #ef4444;">Expired. Please renew for ₹99 to reactivate review pages.</span>';
+        if (planDaysLeft) planDaysLeft.innerHTML = `<span style="color: #ef4444;">Expired. Please renew for ₹${amount} to reactivate review pages.</span>`;
         if (btnRenewPlan) {
-            btnRenewPlan.innerHTML = '<i class="fa-solid fa-bolt"></i> <span>Reactivate Now (₹99)</span>';
+            btnRenewPlan.innerHTML = `<i class="fa-solid fa-bolt"></i> <span>Reactivate Now (₹${amount})</span>`;
             btnRenewPlan.style.background = '#ef4444';
         }
     } else {
         planBadge.className = 'chip active';
         planBadge.innerHTML = `<i class="fa-solid fa-circle-check" style="color: #10b981;"></i> ${sub.status || 'Active'}`;
         if (planDaysLeft) {
-            planDaysLeft.innerHTML = `<span style="color: #0f172a; font-weight: 700;">${sub.daysRemaining} days remaining</span> • After validity: <b>₹99/month</b>`;
+            planDaysLeft.innerHTML = `<span style="color: #0f172a; font-weight: 700;">${sub.daysRemaining} days remaining</span> • Post-trial price: <b>₹${amount}/month</b>`;
         }
         if (btnRenewPlan) {
-            btnRenewPlan.innerHTML = '<i class="fa-solid fa-bolt"></i> <span>Renew Plan (₹99/mo)</span>';
+            btnRenewPlan.innerHTML = `<i class="fa-solid fa-qrcode"></i> <span>Pay / Renew Plan (₹${amount})</span>`;
             btnRenewPlan.style.background = 'var(--primary)';
         }
     }
@@ -344,8 +366,16 @@ async function openRenewalModal() {
         const data = await res.json();
         if (data.success && data.settings) {
             currentUpiSettings = data.settings;
+            const amount = data.settings.planAmount || '99';
             document.getElementById('modalUpiIdText').innerText = data.settings.upiId || 'Not set';
             document.getElementById('modalPayeeNameText').innerText = `Payee: ${data.settings.payeeName || 'Admin'}`;
+            
+            const modalAmountSpan = document.getElementById('modalAmountSpan');
+            if (modalAmountSpan) modalAmountSpan.innerText = `₹${amount}`;
+
+            const modalTitleText = document.getElementById('modalTitleText');
+            if (modalTitleText) modalTitleText.innerText = `Pay ₹${amount} via UPI QR`;
+
             if (data.settings.qrImage) {
                 document.getElementById('modalUpiQrImg').src = data.settings.qrImage;
             }
@@ -371,6 +401,7 @@ async function openRenewalModal() {
 async function handleUtrSubmission(e) {
     e.preventDefault();
     const utrNumber = document.getElementById('renewRef').value.trim();
+    const amount = currentUpiSettings && currentUpiSettings.planAmount ? currentUpiSettings.planAmount : '99';
 
     if (!utrNumber) {
         showToast('<i class="fa-solid fa-triangle-exclamation"></i> Please enter 12-digit UPI UTR number');
@@ -384,7 +415,7 @@ async function handleUtrSubmission(e) {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${currentToken}`
             },
-            body: JSON.stringify({ utrNumber, amount: '99' })
+            body: JSON.stringify({ utrNumber, amount })
         });
         const data = await res.json();
 
@@ -434,7 +465,9 @@ async function handleSaveAdminUpi(e) {
         });
         const data = await res.json();
         if (data.success) {
-            showToast('<i class="fa-solid fa-check"></i> Admin UPI QR settings updated!');
+            showToast('<i class="fa-solid fa-check"></i> Admin UPI QR & Plan settings updated!');
+            await loadPublicPriceSettings();
+            await loadSubscription();
         } else {
             showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Failed to save settings'));
         }
