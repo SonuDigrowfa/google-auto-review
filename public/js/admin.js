@@ -13,12 +13,18 @@ function copyToClipboard(text, msg = 'Copied to clipboard!') {
     showToast('<i class="fa-solid fa-copy"></i> ' + msg);
 }
 
-document.addEventListener('DOMContentLoaded', async () => {
+async function initApp() {
     initCategoryChips();
     setupEventListeners();
     await loadPublicPriceSettings();
     await checkAuth();
-});
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initApp);
+} else {
+    initApp();
+}
 
 async function loadPublicPriceSettings() {
     try {
@@ -294,8 +300,6 @@ async function handleLogin(e) {
                 await loadAdminUpiSettings();
                 await loadAdminPaymentsList();
             }
-        } else {
-            await loadSubscription();
         } else {
             showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Invalid credentials'));
         }
