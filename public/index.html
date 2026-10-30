@@ -34,76 +34,91 @@
     <main class="container">
         <!-- 1. AUTH SECTION: SIGN IN & REGISTRATION (1 Month Free Plan) -->
         <div id="loginSection" class="login-section" style="display: none;">
-            <div class="card" style="box-shadow: 0 15px 35px rgba(0,0,0,0.08); max-width: 460px; margin: 0 auto;">
+            <div class="card" style="box-shadow: 0 20px 45px -10px rgba(0,0,0,0.1), 0 0 1px 1px rgba(0,0,0,0.03); max-width: 440px; margin: 30px auto; border-radius: 20px; border: 1.5px solid #e2e8f0; padding: 26px;">
                 
-                <!-- Plan Offer Banner -->
-                <div style="background: linear-gradient(135deg, #eff6ff 0%, #e0e7ff 100%); border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 14px; text-align: center; margin-bottom: 20px;">
-                    <div style="font-size: 0.76rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: var(--primary); margin-bottom: 3px;">
-                        <i class="fa-solid fa-gift"></i> Launch Offer
+                <!-- Welcome Offer Banner (Price Hidden) -->
+                <div style="background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%); border: 1.5px solid #c7d2fe; border-radius: 14px; padding: 14px 16px; text-align: center; margin-bottom: 22px;">
+                    <div style="margin-bottom: 4px;">
+                        <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.7px; text-transform: uppercase; color: #4338ca; background: #e0e7ff; padding: 3px 10px; border-radius: 20px;">
+                            <i class="fa-solid fa-gift"></i> Special Welcome Offer
+                        </span>
                     </div>
-                    <div style="font-size: 1.15rem; font-weight: 800; color: #1e3a8a;">
-                        First 1 Month Free Trial!
+                    <div style="font-size: 1.15rem; font-weight: 800; color: #1e1b4b; letter-spacing: -0.2px;">
+                        First 1 Month 100% Free Trial!
                     </div>
-                    <div style="font-size: 0.82rem; color: #475569; margin-top: 2px;">
-                        Then only <b id="authBannerPrice">₹99/month</b>. Cancel or renew anytime.
+                    <div style="font-size: 0.8rem; color: #475569; margin-top: 3px;">
+                        <i class="fa-solid fa-bolt" style="color: #f59e0b;"></i> No credit card needed • Full access to AI review QR features
                     </div>
                 </div>
 
-                <!-- Tab Switcher: Login / Register -->
-                <div class="auth-tabs" style="display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 1.5px solid var(--border); padding-bottom: 8px;">
-                    <button type="button" id="tabLogin" class="auth-tab-btn active" style="flex: 1; padding: 10px; border: none; background: none; font-size: 0.96rem; font-weight: 700; color: var(--primary); border-bottom: 3px solid var(--primary); cursor: pointer;">
+                <!-- Modern Segmented Tab Switcher: Login / Register -->
+                <div class="auth-tabs" style="display: flex; background: #f1f5f9; padding: 4px; border-radius: 12px; margin-bottom: 22px; gap: 4px;">
+                    <button type="button" id="tabLogin" class="auth-tab-btn active" style="flex: 1; padding: 10px 14px; border: none; border-radius: 9px; font-size: 0.92rem; font-weight: 700; color: var(--primary); background: #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.06); cursor: pointer; transition: all 0.2s;">
                         <i class="fa-solid fa-right-to-bracket"></i> Sign In
                     </button>
-                    <button type="button" id="tabRegister" class="auth-tab-btn" style="flex: 1; padding: 10px; border: none; background: none; font-size: 0.96rem; font-weight: 700; color: #64748b; border-bottom: 3px solid transparent; cursor: pointer;">
-                        <i class="fa-solid fa-user-plus"></i> Register (1 Mo Free)
+                    <button type="button" id="tabRegister" class="auth-tab-btn" style="flex: 1; padding: 10px 14px; border: none; border-radius: 9px; font-size: 0.92rem; font-weight: 600; color: #64748b; background: transparent; cursor: pointer; transition: all 0.2s;">
+                        <i class="fa-solid fa-user-plus"></i> Register Free
                     </button>
                 </div>
 
                 <!-- A. Sign In Form -->
                 <form id="loginForm">
-                    <div class="form-group">
-                        <label class="form-label" for="loginUser">Username</label>
-                        <input type="text" id="loginUser" class="form-input" placeholder="Enter username" required>
+                    <div class="form-group" style="margin-bottom: 15px;">
+                        <label class="form-label" for="loginUser" style="font-weight: 600; color: #1e293b; margin-bottom: 6px;">
+                            <i class="fa-solid fa-user" style="color: var(--primary); margin-right: 4px;"></i> Username
+                        </label>
+                        <input type="text" id="loginUser" class="form-input" placeholder="Enter username" style="border-radius: 10px; padding: 12px 14px; border: 1.5px solid #cbd5e1; background: #ffffff;" required>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label" for="loginPass">Password</label>
-                        <input type="password" id="loginPass" class="form-input" placeholder="••••••••" required>
+                    <div class="form-group" style="margin-bottom: 20px;">
+                        <label class="form-label" for="loginPass" style="font-weight: 600; color: #1e293b; margin-bottom: 6px;">
+                            <i class="fa-solid fa-lock" style="color: var(--primary); margin-right: 4px;"></i> Password
+                        </label>
+                        <input type="password" id="loginPass" class="form-input" placeholder="••••••••" style="border-radius: 10px; padding: 12px 14px; border: 1.5px solid #cbd5e1; background: #ffffff;" required>
                     </div>
 
-                    <button type="submit" class="btn btn-primary btn-full btn-lg" style="margin-top: 10px;">
+                    <button type="submit" class="btn btn-primary btn-full btn-lg" style="border-radius: 10px; padding: 13px; font-size: 0.98rem; font-weight: 700; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);">
                         <span><i class="fa-solid fa-right-to-bracket"></i> Sign In to Dashboard</span>
                     </button>
                 </form>
 
-                <!-- B. Register Form (1-Month Free Plan) -->
+                <!-- B. Register Form (1-Month Free Plan, Price Hidden) -->
                 <form id="registerForm" style="display: none;">
-                    <div class="form-group">
-                        <label class="form-label" for="regUser">Choose Username *</label>
-                        <input type="text" id="regUser" class="form-input" placeholder="e.g. rahul123" required>
+                    <div class="form-group" style="margin-bottom: 14px;">
+                        <label class="form-label" for="regUser" style="font-weight: 600; color: #1e293b; margin-bottom: 6px;">
+                            <i class="fa-solid fa-user" style="color: var(--primary); margin-right: 4px;"></i> Choose Username *
+                        </label>
+                        <input type="text" id="regUser" class="form-input" placeholder="e.g. rahul123" style="border-radius: 10px; padding: 12px 14px; border: 1.5px solid #cbd5e1; background: #ffffff;" required>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label" for="regBizName">Business Name *</label>
-                        <input type="text" id="regBizName" class="form-input" placeholder="Enter business name" required>
+                    <div class="form-group" style="margin-bottom: 14px;">
+                        <label class="form-label" for="regBizName" style="font-weight: 600; color: #1e293b; margin-bottom: 6px;">
+                            <i class="fa-solid fa-store" style="color: var(--primary); margin-right: 4px;"></i> Business Name *
+                        </label>
+                        <input type="text" id="regBizName" class="form-input" placeholder="Enter business name" style="border-radius: 10px; padding: 12px 14px; border: 1.5px solid #cbd5e1; background: #ffffff;" required>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label" for="regPhone">WhatsApp / Mobile Number (Optional)</label>
-                        <input type="tel" id="regPhone" class="form-input" placeholder="e.g. 9876543210">
+                    <div class="form-group" style="margin-bottom: 14px;">
+                        <label class="form-label" for="regPhone" style="font-weight: 600; color: #1e293b; margin-bottom: 6px;">
+                            <i class="fa-brands fa-whatsapp" style="color: #10b981; margin-right: 4px;"></i> WhatsApp / Mobile Number (Optional)
+                        </label>
+                        <input type="tel" id="regPhone" class="form-input" placeholder="e.g. 9876543210" style="border-radius: 10px; padding: 12px 14px; border: 1.5px solid #cbd5e1; background: #ffffff;">
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label" for="regPass">Create Password *</label>
-                        <input type="password" id="regPass" class="form-input" placeholder="Minimum 6 characters" minlength="6" required>
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label class="form-label" for="regPass" style="font-weight: 600; color: #1e293b; margin-bottom: 6px;">
+                            <i class="fa-solid fa-lock" style="color: var(--primary); margin-right: 4px;"></i> Create Password *
+                        </label>
+                        <input type="password" id="regPass" class="form-input" placeholder="Minimum 6 characters" minlength="6" style="border-radius: 10px; padding: 12px 14px; border: 1.5px solid #cbd5e1; background: #ffffff;" required>
                     </div>
 
-                    <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 10px; margin-bottom: 14px; font-size: 0.8rem; color: #475569;">
-                        <i class="fa-solid fa-circle-check" style="color: #10b981;"></i> <b>Plan Selected:</b> 30 Days Free Trial Activated on Signup. After 30 days: <b id="regPlanPriceText">₹99/month</b> renewal.
+                    <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px; margin-bottom: 18px; font-size: 0.82rem; color: #166534; display: flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-circle-check" style="color: #10b981; font-size: 1.1rem;"></i> 
+                        <span><b>Included on Signup:</b> 30 Days Free Trial with Instant Standee & QR Generator</span>
                     </div>
 
-                    <button type="submit" class="btn btn-primary btn-full btn-lg">
-                        <span><i class="fa-solid fa-sparkles"></i> Register & Start 1-Month Free</span>
+                    <button type="submit" class="btn btn-primary btn-full btn-lg" style="border-radius: 10px; padding: 13px; font-size: 0.98rem; font-weight: 700; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);">
+                        <span><i class="fa-solid fa-sparkles"></i> Create Free Account & Start</span>
                     </button>
                 </form>
 

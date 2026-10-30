@@ -31,11 +31,7 @@ async function loadPublicPriceSettings() {
         const res = await fetch('/api/payment/settings');
         const data = await res.json();
         if (data.success && data.settings) {
-            const amount = data.settings.planAmount || '99';
-            const authBannerPrice = document.getElementById('authBannerPrice');
-            if (authBannerPrice) authBannerPrice.innerText = `₹${amount}/month`;
-            const regPlanPriceText = document.getElementById('regPlanPriceText');
-            if (regPlanPriceText) regPlanPriceText.innerText = `₹${amount}/month`;
+            currentUpiSettings = data.settings;
         }
     } catch (e) {}
 }
@@ -51,10 +47,16 @@ function setupEventListeners() {
         tabLogin.addEventListener('click', () => {
             tabLogin.classList.add('active');
             tabLogin.style.color = 'var(--primary)';
-            tabLogin.style.borderBottom = '3px solid var(--primary)';
+            tabLogin.style.background = '#ffffff';
+            tabLogin.style.boxShadow = '0 2px 6px rgba(0,0,0,0.06)';
+            tabLogin.style.fontWeight = '700';
+
             tabRegister.classList.remove('active');
             tabRegister.style.color = '#64748b';
-            tabRegister.style.borderBottom = '3px solid transparent';
+            tabRegister.style.background = 'transparent';
+            tabRegister.style.boxShadow = 'none';
+            tabRegister.style.fontWeight = '600';
+
             loginForm.style.display = 'block';
             registerForm.style.display = 'none';
         });
@@ -62,10 +64,16 @@ function setupEventListeners() {
         tabRegister.addEventListener('click', () => {
             tabRegister.classList.add('active');
             tabRegister.style.color = 'var(--primary)';
-            tabRegister.style.borderBottom = '3px solid var(--primary)';
+            tabRegister.style.background = '#ffffff';
+            tabRegister.style.boxShadow = '0 2px 6px rgba(0,0,0,0.06)';
+            tabRegister.style.fontWeight = '700';
+
             tabLogin.classList.remove('active');
             tabLogin.style.color = '#64748b';
-            tabLogin.style.borderBottom = '3px solid transparent';
+            tabLogin.style.background = 'transparent';
+            tabLogin.style.boxShadow = 'none';
+            tabLogin.style.fontWeight = '600';
+
             registerForm.style.display = 'block';
             loginForm.style.display = 'none';
         });
