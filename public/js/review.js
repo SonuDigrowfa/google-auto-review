@@ -7,6 +7,8 @@ let bizName = urlParams.get('biz') || 'Our Business';
 let bizNiche = urlParams.get('niche') || 'Service';
 let rawGoogleLink = urlParams.get('link') || '';
 let aiModel = urlParams.get('model') || 'meta-llama/llama-3.3-70b-instruct';
+let bizLocation = '';
+let bizKeywords = '';
 let googleLink = 'https://www.google.com';
 
 let currentLanguage = 'English';
@@ -40,6 +42,38 @@ function getDirectReviewUrl(inputUrl) {
 
 // Structured niche tags with FontAwesome icons (NO EMOJIS)
 const NICHE_TAGS = {
+    valet: [
+        { icon: 'fa-square-parking', label: 'Prompt Valet Service' },
+        { icon: 'fa-user-tie', label: 'Uniformed & Polite Drivers' },
+        { icon: 'fa-shield-halved', label: 'Safe Car Handling' },
+        { icon: 'fa-bolt', label: 'Fast Vehicle Pickup' },
+        { icon: 'fa-calendar-check', label: 'Great Event Parking' },
+        { icon: 'fa-thumbs-up', label: '100% Trustworthy' }
+    ],
+    parking: [
+        { icon: 'fa-square-parking', label: 'Seamless Valet Parking' },
+        { icon: 'fa-clock', label: 'Zero Waiting Time' },
+        { icon: 'fa-car-side', label: 'Careful Drivers' },
+        { icon: 'fa-shield-heart', label: 'Reliable & Secure' },
+        { icon: 'fa-handshake', label: 'Professional Team' },
+        { icon: 'fa-star', label: 'Top Class Service' }
+    ],
+    car: [
+        { icon: 'fa-wrench', label: 'Expert Mechanics' },
+        { icon: 'fa-bolt', label: 'Quick Turnaround' },
+        { icon: 'fa-shield-check', label: 'Genuine Spare Parts' },
+        { icon: 'fa-wallet', label: 'Transparent Pricing' },
+        { icon: 'fa-car-on', label: 'Detailed Inspection' },
+        { icon: 'fa-handshake', label: 'Honest Guidance' }
+    ],
+    hotel: [
+        { icon: 'fa-bed', label: 'Spacious & Clean Rooms' },
+        { icon: 'fa-bell-concierge', label: 'Prompt Room Service' },
+        { icon: 'fa-utensils', label: 'Delicious Breakfast' },
+        { icon: 'fa-location-dot', label: 'Prime Location' },
+        { icon: 'fa-heart', label: 'Warm Hospitality' },
+        { icon: 'fa-shield-halved', label: 'Safe & Peaceful' }
+    ],
     restaurant: [
         { icon: 'fa-utensils', label: 'Delicious Food' },
         { icon: 'fa-bolt', label: 'Fast Service' },
@@ -109,6 +143,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 bizNiche = data.business.niche;
                 rawGoogleLink = data.business.googleLink;
                 aiModel = data.business.aiModel || aiModel;
+                bizLocation = data.business.location || '';
+                bizKeywords = data.business.seoKeywords || '';
 
                 // If business is disabled by owner, pause reviews
                 if (data.business.enabled === false) {
@@ -248,8 +284,11 @@ async function generateReview() {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
+                businessId: bizId,
                 businessName: bizName,
                 niche: bizNiche,
+                location: bizLocation,
+                seoKeywords: bizKeywords,
                 highlights: selectedHighlights,
                 language: currentLanguage,
                 apiKey: clientSavedKey,

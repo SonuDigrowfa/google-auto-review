@@ -180,7 +180,7 @@ app.get('/api/businesses', requireAuth, (req, res) => {
 });
 
 app.post('/api/businesses', requireAuth, (req, res) => {
-    const { name, niche, googleLink, aiModel, enabled } = req.body;
+    const { name, niche, googleLink, aiModel, enabled, location, seoKeywords } = req.body;
     if (!name || !niche || !googleLink) {
         return res.status(400).json({ error: 'Name, niche, and Google link are required' });
     }
@@ -191,6 +191,8 @@ app.post('/api/businesses', requireAuth, (req, res) => {
         name: name.trim(),
         niche: niche.trim(),
         googleLink: formatDirectReviewLink(googleLink),
+        location: (location || '').trim(),
+        seoKeywords: (seoKeywords || '').trim(),
         aiModel: aiModel || 'meta-llama/llama-3.3-70b-instruct',
         enabled: enabled !== false,
         createdAt: new Date().toISOString()
@@ -204,7 +206,7 @@ app.post('/api/businesses', requireAuth, (req, res) => {
 
 app.put('/api/businesses/:id', requireAuth, (req, res) => {
     const { id } = req.params;
-    const { name, niche, googleLink, aiModel, enabled } = req.body;
+    const { name, niche, googleLink, aiModel, enabled, location, seoKeywords } = req.body;
 
     const businesses = getBusinesses();
     const index = businesses.findIndex(b => b.id === id);
@@ -217,6 +219,8 @@ app.put('/api/businesses/:id', requireAuth, (req, res) => {
         name: name ? name.trim() : businesses[index].name,
         niche: niche ? niche.trim() : businesses[index].niche,
         googleLink: googleLink ? formatDirectReviewLink(googleLink) : businesses[index].googleLink,
+        location: typeof location === 'string' ? location.trim() : (businesses[index].location || ''),
+        seoKeywords: typeof seoKeywords === 'string' ? seoKeywords.trim() : (businesses[index].seoKeywords || ''),
         aiModel: aiModel || businesses[index].aiModel,
         enabled: typeof enabled === 'boolean' ? enabled : (businesses[index].enabled !== false),
         updatedAt: new Date().toISOString()
@@ -265,7 +269,7 @@ app.get('/api/businesses/:id', (req, res) => {
     if (!biz) {
         return res.status(404).json({ error: 'Business not found' });
     }
-    // Return necessary public info including enabled status
+    // Return necessary public info including Local SEO metadata
     res.json({
         success: true,
         business: {
@@ -273,57 +277,76 @@ app.get('/api/businesses/:id', (req, res) => {
             name: biz.name,
             niche: biz.niche,
             googleLink: biz.googleLink,
+            location: biz.location || '',
+            seoKeywords: biz.seoKeywords || '',
             aiModel: biz.aiModel,
             enabled: biz.enabled !== false
         }
     });
 });
 
-// Default fallback reviews if API key is not yet configured or API fails
+// High-Impact Local SEO Fallback Reviews (optimized with high-intent ranking keywords)
 const FALLBACK_REVIEWS = {
+    valet: [
+        "Had a seamless experience with their valet parking service. The drivers were polite, uniformed, and handled our vehicle with complete care. Vehicle pickup was quick and smooth with zero waiting time. Best valet team in the area!",
+        "Booked their valet service for a family function and they managed the parking flawlessly. Very punctual, professional staff, and completely trustworthy. Highly recommend their valet parking services for any event!",
+        "Excellent valet service! Super quick car handover and return. Staff was extremely courteous and respectful. Easily one of the most reliable valet parking providers in town."
+    ],
+    parking: [
+        "Top-class valet parking service! Drivers are punctual, respectful, and very careful with the car. Quick vehicle retrieval made our visit hassle-free. Definitely 5 stars for their professionalism!",
+        "Very professional event parking and valet management. Smooth coordination from start to finish with organized staff. Will definitely hire them again!"
+    ],
+    car: [
+        "Outstanding auto repair and car servicing experience! The mechanics diagnosed the issue accurately and finished the job on time at very fair rates. Highly recommend this garage for reliable vehicle maintenance.",
+        "One of the most trustworthy car service centers around. Transparent pricing, genuine spare parts, and courteous technicians. My car is driving like new!"
+    ],
+    hotel: [
+        "Wonderful stay with exceptional hospitality! The rooms were spacious, spotless, and well-appointed. Staff was attentive and prompt throughout our visit. Highly recommended hotel in the area!",
+        "Prime location with peaceful vibes and top-notch room service. The staff made us feel right at home. Will definitely stay here again whenever visiting the city!"
+    ],
     restaurant: [
-        "The food here is absolutely fantastic! The flavors are authentic and freshly prepared. Staff was very attentive and the ambiance was top notch. Highly recommended!",
-        "One of the best dining experiences I've had recently. Fast service, super delicious dishes, and very clean seating area. Will definitely visit again with family!",
-        "Great taste, generous portions, and very courteous staff. You must try their signature specials. Truly 5-star service!"
+        "The food here is absolutely fantastic! Authentic flavors, fresh ingredients, and great portions. Staff was very attentive and the ambiance was top notch. One of the best dining places in town!",
+        "One of the best culinary experiences I've had recently. Fast service, super delicious dishes, and very clean dining area. Definitely coming back with family!",
+        "Great taste, generous portions, and courteous hospitality. You must try their signature specials. Truly 5-star local food spot!"
     ],
     cafe: [
-        "Amazing coffee and lovely cozy vibes! Perfect place to hang out with friends or get some work done. The snacks were fresh and service was prompt.",
-        "Such a wonderful atmosphere with great aroma and warm hospitality. Ordered coffee and a quick bite, both were delicious. Definitely coming back!",
-        "Loved the coffee quality and the peaceful aesthetic. Staff is polite and helpful. 5 stars all the way!"
+        "Amazing coffee and lovely cozy vibes! Perfect place to catch up with friends or get some work done. The snacks were fresh and service was prompt. Best cafe in the neighborhood!",
+        "Wonderful atmosphere with rich aroma and warm hospitality. Ordered coffee and a quick bite, both were delicious. Definitely coming back!",
+        "Loved the coffee quality and peaceful aesthetic. Staff is polite and helpful. 5 stars all the way!"
     ],
     salon: [
-        "Incredible service! The stylist paid attention to every detail and gave me the exact look I wanted. Very hygienic and professional environment.",
-        "Best salon experience in town! Friendly staff, premium quality products used, and great value for money. Highly recommended to everyone.",
-        "Super professional team and relaxing ambiance. Got a haircut and treatment done, completely satisfied with the result!"
+        "Incredible salon service! The stylist paid attention to every detail and gave me the exact look I wanted. Very hygienic environment and premium quality products. Best salon in town!",
+        "Super professional team and relaxing ambiance. Got a haircut and treatment done, completely satisfied with the result. Great value for money!",
+        "Courteous staff, clean setup, and top-tier grooming service. Highly recommended to everyone looking for quality hair and beauty care."
     ],
     clinic: [
-        "Very professional doctor and helpful staff. Clean and sanitized environment. Took time to listen and explained everything thoroughly.",
-        "Excellent healthcare service. Minimal waiting time, very gentle and knowledgeable staff. Highly recommend for great care.",
-        "Top-class medical consultation with genuine guidance and modern facilities. Truly grateful for the wonderful care!"
+        "Very professional doctor and helpful staff. Clean, sanitized clinic with minimal waiting time. Took time to listen patiently and explained the diagnosis thoroughly. Highly recommend for genuine care!",
+        "Excellent healthcare service! Very gentle consultation and modern facilities. Truly grateful for the wonderful medical care."
     ],
     gym: [
-        "Top-notch gym equipment, energetic atmosphere, and certified trainers who are always ready to guide. Very clean and well maintained!",
-        "Best fitness center around! Great vibe, proper ventilation, and motivating trainers. Seeing great results already.",
-        "Spacious workout area, modern machines, and friendly staff. Highly recommend joining if you are serious about fitness!"
+        "Top-notch fitness center with modern equipment, high energy vibes, and certified trainers who actually guide you. Very clean locker rooms and well maintained workout space!",
+        "Best gym around! Great motivating music, proper ventilation, and helpful fitness coaches. Seeing solid workout results already."
     ],
     retail: [
-        "Excellent collection and very reasonable pricing. Staff was patient and helped me pick the right item. Great shopping experience!",
-        "Awesome customer service and genuine products. The billing was quick and hassle-free. Will definitely shop here again!",
-        "Wide variety of options and top quality items. Very courteous staff. Loved shopping here!"
+        "Excellent collection and very reasonable pricing. Staff was patient and helped me pick the right item. Quick and seamless billing. Great shopping experience!",
+        "Wide variety of quality products with great customer service. Will definitely visit again!"
     ],
     general: [
-        "Had a wonderful experience! The team is extremely professional, polite, and prompt in their service. Exceeded all my expectations.",
-        "Exceptional service and great attention to detail. Will definitely recommend them to my friends and family. Keep up the great work!",
-        "Smooth experience from start to finish. Honest, reliable, and high quality service. 5 stars well deserved!"
+        "Had a wonderful experience with their team! Extremely professional, polite, and prompt in their service. Exceeded all my expectations.",
+        "Exceptional service, honest communication, and great attention to detail. Easily one of the most reliable service providers in the area. 5 stars well deserved!",
+        "Smooth experience from start to finish. Dependable, top quality, and very fair pricing. Highly recommended to all!"
     ]
 };
 
-// API to generate reviews using OpenRouter
+// API to generate reviews using OpenRouter (Engineered specifically for Google Local SEO)
 app.post('/api/generate-review', async (req, res) => {
     try {
-        const {
+        let {
+            businessId = '',
             businessName = 'this business',
             niche = 'general service',
+            location = '',
+            seoKeywords = '',
             highlights = [],
             customNotes = '',
             language = 'English',
@@ -331,11 +354,25 @@ app.post('/api/generate-review', async (req, res) => {
             model = process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct'
         } = req.body;
 
+        // Auto-fetch location & seoKeywords from business profile if not passed explicitly
+        if (businessId) {
+            const businesses = getBusinesses();
+            const b = businesses.find(x => x.id === businessId);
+            if (b) {
+                if (b.enabled === false) {
+                    return res.status(403).json({ error: 'This business is currently disabled and not accepting reviews.' });
+                }
+                if (!location && b.location) location = b.location;
+                if (!seoKeywords && b.seoKeywords) seoKeywords = b.seoKeywords;
+            }
+        }
+
         const effectiveKey = cleanEnvVal(apiKey || process.env.OPENROUTER_API_KEY);
         const effectiveModel = cleanEnvVal(model || process.env.OPENROUTER_MODEL, 'meta-llama/llama-3.3-70b-instruct');
 
         if (!effectiveKey || effectiveKey.trim() === '' || effectiveKey.includes('YOUR_OPENROUTER_KEY')) {
-            const nicheKey = Object.keys(FALLBACK_REVIEWS).find(k => niche.toLowerCase().includes(k)) || 'general';
+            const lowerNiche = (niche || '').toLowerCase();
+            const nicheKey = Object.keys(FALLBACK_REVIEWS).find(k => lowerNiche.includes(k)) || 'general';
             const list = FALLBACK_REVIEWS[nicheKey] || FALLBACK_REVIEWS.general;
             const chosen = list[Math.floor(Math.random() * list.length)];
             
@@ -343,25 +380,44 @@ app.post('/api/generate-review', async (req, res) => {
                 success: true,
                 review: chosen,
                 isFallback: true,
-                message: 'Generated using pre-configured templates (Add your OpenRouter API Key for unlimited custom AI generation)'
+                message: 'Generated using pre-configured Local SEO templates (Add your OpenRouter API Key for unlimited custom AI generation)'
             });
         }
 
-        const highlightsText = highlights.length > 0 ? `Customer liked: ${highlights.join(', ')}.` : '';
-        const notesText = customNotes.trim() ? `Additional notes: ${customNotes}.` : '';
+        const locationGuidance = location && location.trim() 
+            ? `Local Area / City context: "${location.trim()}". Weave this local city or neighborhood into the review naturally.` 
+            : 'Local Area context: Reference the local area naturally (e.g. "in the area", "in town", "nearby").';
+        
+        const keywordsGuidance = seoKeywords && seoKeywords.trim()
+            ? `Target Local SEO Keywords: "${seoKeywords.trim()}". Naturally blend 1 or 2 of these specific services/keywords into the narrative without stuffing.`
+            : '';
 
-        const systemPrompt = `You are a real, satisfied customer writing a genuine, positive 5-star Google Review.
-Rules:
-1. Write in natural, conversational human tone (do NOT sound like a generic AI or marketer).
-2. Keep it between 2 to 4 sentences (approx 35-70 words).
-3. Do NOT use overly flowery words like 'tapestry', 'testament', 'plethora', 'delve', or exclamation spam.
-4. Output ONLY the review text itself, with NO quotation marks, NO introductions, NO extra comments.
-5. Language requirement: Write strictly in ${language} (${language === 'Hinglish' ? 'natural conversational Hindi in English script, e.g. "Yahan ka food aur service bohot acchi thi, staff bhi polite tha."' : language}).`;
+        const highlightsText = highlights.length > 0 ? `Specific highlights customer loved: ${highlights.join(', ')}.` : '';
+        const notesText = customNotes && customNotes.trim() ? `Additional customer notes: ${customNotes.trim()}.` : '';
 
-        const userPrompt = `Write a realistic 5-star Google review for "${businessName}" which is in the "${niche}" category.
+        // Engineered for Google Maps Local SEO Algorithm & BERT/MUM NLP Entity Extraction
+        const systemPrompt = `You are a genuine local customer writing an authentic, positive 5-star Google review designed to rank in Google Maps and Local Search.
+
+Google Local SEO & Ranking Guidelines:
+1. Natural Entity & Service Association: Mention the business name ("${businessName}") and primary category/service ("${niche}") naturally so Google's algorithm associates the entity with the service.
+2. Trigger Google Review Snippets ("People mention..."): Specifically mention key positive touchpoints such as punctuality, vehicle/service safety, courteous staff, responsiveness, fair pricing, and ease of coordination.
+3. 100% Authentic Human Voice:
+   - Must sound like an everyday real human speaking, NEVER a marketer or bot.
+   - Varied sentence structure (mix 1 short statement with 1-2 detailed sentences).
+   - STRICTLY AVOID generic AI cliches ("testament", "tapestry", "plethora", "beacon", "delve", "look no further", "undoubtedly", "exceptional").
+4. Optimal Length: Between 2 to 4 crisp sentences (approx 45 to 80 words) - ideal for Google algorithm extraction without TLDR fatigue.
+5. Strict Output Rule: Output ONLY the final review text. NO quotation marks, NO introductory titles, NO explanations.
+6. Language:
+   - English: Natural, conversational modern English.
+   - Hinglish: Everyday conversational Hindi written in English script (e.g. "Inka service aur staff ka nature bohot badhiya hai. Gaadi time par safely mil gayi aur koi issue nahi hua. Definitely best service in the area!").
+   - Hindi: Natural everyday Hindi in Devanagari script (e.g. "बहुत ही शानदार और समय पर सर्विस मिली। स्टाफ बहुत विनम्र था और काम पूरी जिम्मेदारी से किया गया।").`;
+
+        const userPrompt = `Write a realistic 5-star Google review for "${businessName}" (${niche}).
+${locationGuidance}
+${keywordsGuidance}
 ${highlightsText}
 ${notesText}
-Make it sound authentic and mention what made the experience great.`;
+Make it sound 100% genuine, helpful to local searchers, and optimized to rank high on Google Maps Local Search.`;
 
         const response = await axios.post(
             'https://openrouter.ai/api/v1/chat/completions',

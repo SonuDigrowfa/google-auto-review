@@ -3,6 +3,8 @@
     "id": "biz_1793340643577_340p",
     "name": "JD Valet Services",
     "niche": "Valet parking service",
+    "location": "",
+    "seoKeywords": "valet parking, event valet service, car parking management",
     "googleLink": "https://search.google.com/local/writereview?placeid=ChIJNWW1_z37DDkR9Ah0jd77Ia8",
     "aiModel": "openai/gpt-4o-mini",
     "enabled": true,

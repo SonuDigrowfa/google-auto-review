@@ -291,6 +291,8 @@ function selectBusiness(biz) {
     document.getElementById('bizName').value = biz.name;
     document.getElementById('bizNiche').value = biz.niche;
     document.getElementById('googleLink').value = biz.googleLink;
+    document.getElementById('bizLocation').value = biz.location || '';
+    document.getElementById('bizKeywords').value = biz.seoKeywords || '';
     document.getElementById('aiModel').value = biz.aiModel || 'meta-llama/llama-3.3-70b-instruct';
 
     document.getElementById('previewBizName').innerText = biz.name;
@@ -381,6 +383,8 @@ function prepareAddNewBusiness() {
     document.getElementById('bizName').value = '';
     document.getElementById('bizNiche').value = '';
     document.getElementById('googleLink').value = '';
+    document.getElementById('bizLocation').value = '';
+    document.getElementById('bizKeywords').value = '';
 
     document.getElementById('previewBizName').innerText = 'New Business';
     document.getElementById('previewNiche').innerText = 'Category';
@@ -407,11 +411,13 @@ async function handleSaveBusiness(e) {
     const name = document.getElementById('bizName').value.trim();
     const niche = document.getElementById('bizNiche').value.trim();
     const googleLink = document.getElementById('googleLink').value.trim();
+    const location = document.getElementById('bizLocation') ? document.getElementById('bizLocation').value.trim() : '';
+    const seoKeywords = document.getElementById('bizKeywords') ? document.getElementById('bizKeywords').value.trim() : '';
     const aiModel = document.getElementById('aiModel').value;
     const bizId = document.getElementById('currentBizId').value;
     const enabled = document.getElementById('bizEnabledToggle') ? document.getElementById('bizEnabledToggle').checked : true;
 
-    const payload = { name, niche, googleLink, aiModel, enabled };
+    const payload = { name, niche, googleLink, location, seoKeywords, aiModel, enabled };
 
     try {
         let res;
