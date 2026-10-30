@@ -4,8 +4,14 @@ let currentToken = localStorage.getItem('admin_token') || '';
 let businesses = [];
 let activeBusiness = null;
 let qrInstance = null;
-let isCreatingNew = false;
-let currentSubscription = null;
+let isMasterAdmin = false;
+let currentUpiSettings = null;
+
+// Copy text helper
+function copyToClipboard(text, msg = 'Copied to clipboard!') {
+    navigator.clipboard.writeText(text);
+    showToast('<i class="fa-solid fa-copy"></i> ' + msg);
+}
 
 document.addEventListener('DOMContentLoaded', async () => {
     initCategoryChips();
@@ -55,10 +61,11 @@ function setupEventListeners() {
     const renewalModal = document.getElementById('renewalModal');
     const btnCloseRenewModal = document.getElementById('btnCloseRenewModal');
     const renewForm = document.getElementById('renewForm');
+    const btnCopyUpiId = document.getElementById('btnCopyUpiId');
 
     if (btnRenewPlan && renewalModal) {
-        btnRenewPlan.addEventListener('click', () => {
-            renewalModal.style.display = 'flex';
+        btnRenewPlan.addEventListener('click', async () => {
+            await openRenewalModal();
         });
     }
 
@@ -68,8 +75,26 @@ function setupEventListeners() {
         });
     }
 
+    if (btnCopyUpiId) {
+        btnCopyUpiId.addEventListener('click', () => {
+            const upiId = document.getElementById('modalUpiIdText').innerText;
+            if (upiId && upiId !== 'loading...') copyToClipboard(upiId, 'UPI ID copied!');
+        });
+    }
+
     if (renewForm) {
-        renewForm.addEventListener('submit', handlePlanRenewal);
+        renewForm.addEventListener('submit', handleUtrSubmission);
+    }
+
+    // Admin UPI Settings Form & Refresh
+    const adminUpiForm = document.getElementById('adminUpiForm');
+    if (adminUpiForm) {
+        adminUpiForm.addEventListener('submit', handleSaveAdminUpi);
+    }
+
+    const btnRefreshPayments = document.getElementById('btnRefreshPayments');
+    if (btnRefreshPayments) {
+        btnRefreshPayments.addEventListener('click', loadAdminPaymentsList);
     }
 
     // Business form submit (Create or Update)
@@ -152,12 +177,17 @@ async function checkAuth() {
         });
         const data = await res.json();
         if (data.authenticated) {
+            isMasterAdmin = !!data.isAdmin;
             if (data.subscription) {
                 renderSubscriptionBar(data.subscription);
             }
             showDashboardView(data.username);
             await loadBusinesses();
             await loadSubscription();
+            if (isMasterAdmin) {
+                await loadAdminUpiSettings();
+                await loadAdminPaymentsList();
+            }
         } else {
             showLoginView();
         }
@@ -237,12 +267,19 @@ async function handleLogin(e) {
         if (data.success && data.token) {
             currentToken = data.token;
             localStorage.setItem('admin_token', currentToken);
+            isMasterAdmin = !!data.isAdmin;
             showToast('<i class="fa-solid fa-check"></i> Logged in successfully!');
             if (data.subscription) {
                 renderSubscriptionBar(data.subscription);
             }
             showDashboardView(data.username);
             await loadBusinesses();
+            await loadSubscription();
+            if (isMasterAdmin) {
+                await loadAdminUpiSettings();
+                await loadAdminPaymentsList();
+            }
+        } else {
             await loadSubscription();
         } else {
             showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Invalid credentials'));
@@ -297,37 +334,229 @@ function renderSubscriptionBar(sub) {
     }
 }
 
-// Handle Plan Renewal (₹99/month)
-async function handlePlanRenewal(e) {
-    e.preventDefault();
-    const paymentMethod = document.getElementById('renewPaymentMethod').value;
-    const paymentRef = document.getElementById('renewRef').value.trim();
+// Open Renewal Modal & Load Dynamic UPI QR
+async function openRenewalModal() {
+    const modal = document.getElementById('renewalModal');
+    modal.style.display = 'flex';
 
     try {
-        const res = await fetch('/api/plan/renew', {
+        const res = await fetch('/api/payment/settings');
+        const data = await res.json();
+        if (data.success && data.settings) {
+            currentUpiSettings = data.settings;
+            document.getElementById('modalUpiIdText').innerText = data.settings.upiId || 'Not set';
+            document.getElementById('modalPayeeNameText').innerText = `Payee: ${data.settings.payeeName || 'Admin'}`;
+            if (data.settings.qrImage) {
+                document.getElementById('modalUpiQrImg').src = data.settings.qrImage;
+            }
+        }
+
+        // Check if user has pending verification
+        const myReqsRes = await fetch('/api/payment/my-requests', {
+            headers: { 'Authorization': `Bearer ${currentToken}` }
+        });
+        const myData = await myReqsRes.json();
+        const pendingAlert = document.getElementById('paymentPendingAlert');
+        if (myData.success && myData.requests && myData.requests.some(r => r.status === 'PENDING')) {
+            if (pendingAlert) pendingAlert.style.display = 'block';
+        } else {
+            if (pendingAlert) pendingAlert.style.display = 'none';
+        }
+    } catch (e) {
+        console.error('Error opening renewal modal:', e);
+    }
+}
+
+// User: Submit UPI UTR Number
+async function handleUtrSubmission(e) {
+    e.preventDefault();
+    const utrNumber = document.getElementById('renewRef').value.trim();
+
+    if (!utrNumber) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Please enter 12-digit UPI UTR number');
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/payment/submit', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${currentToken}`
             },
-            body: JSON.stringify({ paymentMethod, paymentRef })
+            body: JSON.stringify({ utrNumber, amount: '99' })
         });
         const data = await res.json();
 
         if (data.success) {
-            showToast('<i class="fa-solid fa-circle-check"></i> Plan renewed for 30 days! (₹99)');
-            document.getElementById('renewalModal').style.display = 'none';
-            if (data.subscription) {
-                renderSubscriptionBar(data.subscription);
-            }
-            await loadBusinesses();
+            showToast('<i class="fa-solid fa-check"></i> UTR submitted! Admin will verify and activate your plan');
+            document.getElementById('renewRef').value = '';
+            document.getElementById('paymentPendingAlert').style.display = 'block';
+            setTimeout(() => {
+                document.getElementById('renewalModal').style.display = 'none';
+            }, 2500);
         } else {
-            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Renewal failed'));
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Submission failed'));
         }
     } catch (err) {
-        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error processing renewal');
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error submitting payment UTR');
     }
 }
+
+// Admin: Load and Populate UPI Settings Form
+async function loadAdminUpiSettings() {
+    try {
+        const res = await fetch('/api/payment/settings');
+        const data = await res.json();
+        if (data.success && data.settings) {
+            document.getElementById('adminUpiIdInput').value = data.settings.upiId || '';
+            document.getElementById('adminPayeeNameInput').value = data.settings.payeeName || '';
+            document.getElementById('adminPlanAmountInput').value = data.settings.planAmount || '99';
+        }
+    } catch (e) {}
+}
+
+// Admin: Save UPI Settings Form
+async function handleSaveAdminUpi(e) {
+    e.preventDefault();
+    const upiId = document.getElementById('adminUpiIdInput').value.trim();
+    const payeeName = document.getElementById('adminPayeeNameInput').value.trim();
+    const planAmount = document.getElementById('adminPlanAmountInput').value.trim();
+
+    try {
+        const res = await fetch('/api/admin/payment-settings', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${currentToken}`
+            },
+            body: JSON.stringify({ upiId, payeeName, planAmount })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast('<i class="fa-solid fa-check"></i> Admin UPI QR settings updated!');
+        } else {
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Failed to save settings'));
+        }
+    } catch (e) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error saving UPI settings');
+    }
+}
+
+// Admin: Load User Payment Submissions List
+async function loadAdminPaymentsList() {
+    const container = document.getElementById('paymentRequestsList');
+    if (!container) return;
+    container.innerHTML = '<p style="color: #94a3b8; font-size: 0.85rem;">Loading submissions...</p>';
+
+    try {
+        const res = await fetch('/api/admin/payments', {
+            headers: { 'Authorization': `Bearer ${currentToken}` }
+        });
+        const data = await res.json();
+
+        if (data.success && data.requests) {
+            if (data.requests.length === 0) {
+                container.innerHTML = '<p style="color: #64748b; font-size: 0.85rem; padding: 10px 0;">No payment requests submitted yet.</p>';
+                return;
+            }
+
+            container.innerHTML = '';
+            data.requests.forEach(req => {
+                const isPending = req.status === 'PENDING';
+                const isApproved = req.status === 'APPROVED';
+
+                const item = document.createElement('div');
+                item.style.cssText = `background: ${isPending ? '#fffbeb' : (isApproved ? '#f0fdf4' : '#f8fafc')}; border: 1px solid ${isPending ? '#fde68a' : (isApproved ? '#bbf7d0' : '#e2e8f0')}; border-radius: 10px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;`;
+
+                item.innerHTML = `
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <b style="font-size: 0.92rem; color: #0f172a;">${escapeHtml(req.username)}</b>
+                            <span class="chip ${isApproved ? 'active' : (isPending ? 'chip-pending' : 'chip-disabled')}" style="font-size: 0.7rem; padding: 1px 7px;">
+                                ${req.status}
+                            </span>
+                        </div>
+                        <div style="font-size: 0.8rem; color: #475569; margin-top: 2px;">
+                            UTR: <b style="color: #0f172a; font-family: monospace;">${escapeHtml(req.utrNumber)}</b> • Amount: <b>₹${req.amount}</b>
+                        </div>
+                        <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 1px;">
+                            ${new Date(req.createdAt).toLocaleString()}
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 6px;">
+                        ${isPending ? `
+                            <button class="btn btn-primary btn-xs" onclick="adminActivateUserPlan('${req.id}', '${req.username}')" style="background: #10b981; border-color: #10b981;">
+                                <i class="fa-solid fa-check"></i> Approve & Activate (30 Days)
+                            </button>
+                            <button class="btn btn-danger-outline btn-xs" onclick="adminRejectPayment('${req.id}')">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        ` : (isApproved ? `
+                            <span style="font-size: 0.78rem; color: #10b981; font-weight: 700;">
+                                <i class="fa-solid fa-circle-check"></i> Activated
+                            </span>
+                        ` : `
+                            <span style="font-size: 0.78rem; color: #ef4444; font-weight: 700;">
+                                <i class="fa-solid fa-circle-xmark"></i> Rejected
+                            </span>
+                        `)}
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+    } catch (e) {
+        container.innerHTML = '<p style="color: #ef4444; font-size: 0.85rem;">Error loading payments</p>';
+    }
+}
+
+// Global Admin Action: 1-Click Approve & Activate User Plan
+window.adminActivateUserPlan = async function(requestId, username) {
+    if (!confirm(`Confirm payment received for ${username}? This will activate their plan for 30 days.`)) {
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/admin/activate-plan', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${currentToken}`
+            },
+            body: JSON.stringify({ requestId, username, days: 30 })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(`<i class="fa-solid fa-circle-check"></i> Plan activated for ${username}!`);
+            await loadAdminPaymentsList();
+        } else {
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Activation failed'));
+        }
+    } catch (e) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error activating plan');
+    }
+};
+
+window.adminRejectPayment = async function(requestId) {
+    if (!confirm('Reject this payment request?')) return;
+
+    try {
+        const res = await fetch('/api/admin/reject-payment', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${currentToken}`
+            },
+            body: JSON.stringify({ requestId, reason: 'Invalid UTR' })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Payment request rejected');
+            await loadAdminPaymentsList();
+        }
+    } catch (e) {}
+};
 
 // Handle Logout
 async function handleLogout() {
@@ -365,10 +594,17 @@ function showDashboardView(username) {
 
     document.getElementById('loginSection').style.display = 'none';
     document.getElementById('dashboardSection').style.display = 'block';
+    
+    // Toggle Admin payments panel visibility
+    const adminPanel = document.getElementById('adminPaymentsPanel');
+    if (adminPanel) {
+        adminPanel.style.display = isMasterAdmin ? 'block' : 'none';
+    }
+
     document.getElementById('headerAuthArea').innerHTML = `
         <div style="display: flex; align-items: center; gap: 10px;">
             <span style="font-size: 0.84rem; color: #334155; font-weight: 600;">
-                <i class="fa-solid fa-circle-user" style="color: var(--primary);"></i> <b>${escapeHtml(displayName)}</b>
+                <i class="fa-solid fa-circle-user" style="color: var(--primary);"></i> <b>${escapeHtml(displayName)}</b> ${isMasterAdmin ? '<span class="chip active" style="font-size: 0.7rem; padding: 1px 6px;">Admin</span>' : ''}
             </span>
             <button id="btnLogout" class="btn btn-outline" style="padding: 6px 12px; font-size: 0.8rem;">
                 <i class="fa-solid fa-right-from-bracket"></i> Logout

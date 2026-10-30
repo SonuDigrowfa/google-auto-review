@@ -130,8 +130,63 @@
                     </div>
                     <div style="display: flex; gap: 10px; align-items: center;">
                         <button id="btnRenewPlan" class="btn btn-primary" style="padding: 8px 16px; font-size: 0.88rem;">
-                            <i class="fa-solid fa-bolt"></i> <span>Renew Plan (₹99/mo)</span>
+                            <i class="fa-solid fa-qrcode"></i> <span>Pay / Renew Plan (₹99)</span>
                         </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ADMIN ONLY: UPI PAYMENT SETTINGS & MANUAL ACTIVATION DRAWER -->
+            <div id="adminPaymentsPanel" class="card" style="display: none; background: #ffffff; border: 1.5px solid #bfdbfe; margin-bottom: 20px; padding: 20px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+                    <div>
+                        <h2 class="card-title" style="margin-bottom: 2px;">
+                            <i class="fa-solid fa-wallet" style="color: var(--primary);"></i> UPI Payment & Manual Plan Activation
+                        </h2>
+                        <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">
+                            Update your payment UPI ID/QR and manually approve user payments to activate validity.
+                        </p>
+                    </div>
+                    <span class="chip active" style="font-size: 0.75rem;">Master Admin</span>
+                </div>
+
+                <div class="grid-2" style="grid-template-columns: 1fr 1.3fr; gap: 20px;">
+                    <!-- A. Update UPI Details -->
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px;">
+                        <h3 style="font-size: 0.98rem; font-weight: 700; color: #1e293b; margin-bottom: 12px;">
+                            <i class="fa-solid fa-gear"></i> Update Admin UPI Details
+                        </h3>
+                        <form id="adminUpiForm">
+                            <div class="form-group" style="margin-bottom: 10px;">
+                                <label class="form-label" for="adminUpiIdInput">UPI ID (e.g. mobile@upi, name@okaxis) *</label>
+                                <input type="text" id="adminUpiIdInput" class="form-input" placeholder="e.g. 9876543210@paytm" required>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 10px;">
+                                <label class="form-label" for="adminPayeeNameInput">Payee Name *</label>
+                                <input type="text" id="adminPayeeNameInput" class="form-input" placeholder="e.g. Rahul Sharma" required>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 14px;">
+                                <label class="form-label" for="adminPlanAmountInput">Monthly Amount (₹)</label>
+                                <input type="number" id="adminPlanAmountInput" class="form-input" value="99" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-full">
+                                <i class="fa-solid fa-floppy-disk"></i> Save UPI QR Settings
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- B. Pending Payment Requests & Manual Activation List -->
+                    <div>
+                        <h3 style="font-size: 0.98rem; font-weight: 700; color: #1e293b; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+                            <span><i class="fa-solid fa-user-check"></i> User Payment Submissions</span>
+                            <button id="btnRefreshPayments" class="btn btn-outline btn-xs" style="padding: 4px 8px;">
+                                <i class="fa-solid fa-rotate-right"></i> Refresh
+                            </button>
+                        </h3>
+
+                        <div id="paymentRequestsList" style="max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;">
+                            <!-- Populated dynamically with UTR, user and 1-click Activate button -->
+                        </div>
                     </div>
                 </div>
             </div>
@@ -338,41 +393,46 @@
 
             <div style="text-align: center; margin-bottom: 16px;">
                 <div style="width: 54px; height: 54px; background: #eff6ff; color: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; margin: 0 auto 10px;">
-                    <i class="fa-solid fa-bolt"></i>
+                    <i class="fa-solid fa-qrcode"></i>
                 </div>
-                <h3 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin-bottom: 4px;">Plan Renewal</h3>
-                <p style="font-size: 0.85rem; color: #64748b; margin: 0;">Keep your AI QR Reviews active 24/7</p>
+                <h3 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin-bottom: 4px;">Pay ₹99 via UPI QR</h3>
+                <p style="font-size: 0.85rem; color: #64748b; margin: 0;">Scan QR with GPay / PhonePe / Paytm to renew</p>
             </div>
 
-            <!-- Price Card -->
-            <div style="background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border: 1.5px solid #cbd5e1; border-radius: 14px; padding: 16px; margin-bottom: 18px; text-align: center;">
-                <span style="font-size: 0.75rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 0.5px;">Monthly Pro Subscription</span>
-                <div style="font-size: 2.2rem; font-weight: 900; color: #0f172a; margin: 6px 0;">
-                    ₹99 <span style="font-size: 0.95rem; font-weight: 600; color: #64748b;">/ month</span>
+            <!-- UPI QR CODE DISPLAY -->
+            <div style="text-align: center; background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 16px; padding: 18px; margin-bottom: 16px;">
+                <div id="modalUpiQrContainer" style="display: flex; justify-content: center; margin-bottom: 10px;">
+                    <img id="modalUpiQrImg" src="" alt="UPI QR Code" style="width: 190px; height: 190px; border-radius: 12px; border: 3px solid white; box-shadow: 0 4px 10px rgba(0,0,0,0.08);">
                 </div>
-                <div style="font-size: 0.8rem; color: #10b981; font-weight: 600;">
-                    <i class="fa-solid fa-circle-check"></i> Unlimited AI Reviews • Printable QR Posters • Multi-Business
+                <div style="font-size: 1.1rem; font-weight: 800; color: #0f172a; margin-bottom: 4px;">
+                    Amount: <span style="color: #10b981;">₹99</span> (Monthly Plan)
+                </div>
+                <div style="font-size: 0.85rem; color: #475569; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                    <span>UPI ID:</span> <b id="modalUpiIdText">loading...</b>
+                    <button type="button" id="btnCopyUpiId" class="btn btn-xs btn-outline" style="padding: 2px 8px; font-size: 0.72rem;">
+                        <i class="fa-solid fa-copy"></i>
+                    </button>
+                </div>
+                <div style="font-size: 0.78rem; color: #64748b; margin-top: 2px;" id="modalPayeeNameText">
+                    Payee: Admin
                 </div>
             </div>
 
             <form id="renewForm">
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <label class="form-label">Payment Method</label>
-                    <select id="renewPaymentMethod" class="form-select">
-                        <option value="UPI / QR (GPay, PhonePe, Paytm)" selected>UPI / QR (Google Pay, PhonePe, Paytm)</option>
-                        <option value="Debit / Credit Card">Debit / Credit Card</option>
-                        <option value="Net Banking">Net Banking</option>
-                    </select>
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label class="form-label" for="renewRef">
+                        <i class="fa-solid fa-receipt" style="color: var(--primary);"></i> UPI UTR / Transaction ID (12 Digits) *
+                    </label>
+                    <input type="text" id="renewRef" class="form-input" placeholder="e.g. 429381920391" required>
+                    <span class="form-hint">Payment karne ke baad GPay/PhonePe se 12-digit UPI Ref/UTR number yahan dalein.</span>
                 </div>
 
-                <div class="form-group" style="margin-bottom: 16px;">
-                    <label class="form-label" for="renewRef">UPI Ref / UTR / Order ID (Optional)</label>
-                    <input type="text" id="renewRef" class="form-input" placeholder="e.g. 4293819203 or Instant Activate">
-                    <span class="form-hint">Click below to activate / extend your subscription for 30 days instantly.</span>
+                <div id="paymentPendingAlert" style="display: none; background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.82rem; color: #92400e;">
+                    <i class="fa-solid fa-clock"></i> <b>Verification Pending:</b> Aapki last request admin verification ke liye submit ho chuki hai. Admin verification ke baad plan manually activate ho jayega.
                 </div>
 
                 <button type="submit" id="btnSubmitRenew" class="btn btn-primary btn-full btn-lg">
-                    <span><i class="fa-solid fa-lock"></i> Pay ₹99 & Extend 30 Days</span>
+                    <span><i class="fa-solid fa-paper-plane"></i> Submit UTR for Activation</span>
                 </button>
             </form>
         </div>

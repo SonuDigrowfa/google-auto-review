@@ -19,6 +19,10 @@ const DATA_FILE = path.join(DATA_DIR, 'businesses.json');
 const INITIAL_DATA_FILE = path.join(__dirname, 'data', 'businesses.json');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const INITIAL_USERS_FILE = path.join(__dirname, 'data', 'users.json');
+const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
+const INITIAL_SETTINGS_FILE = path.join(__dirname, 'data', 'settings.json');
+const PAYMENTS_FILE = path.join(DATA_DIR, 'payments.json');
+const INITIAL_PAYMENTS_FILE = path.join(__dirname, 'data', 'payments.json');
 
 function cleanEnvVal(val, defaultVal = '') {
     if (!val) return defaultVal;
@@ -144,6 +148,70 @@ function saveUsers(list) {
         return true;
     } catch (err) {
         console.error('Error writing users.json:', err);
+        return false;
+    }
+}
+
+// Payment Settings Storage (Admin UPI ID, QR Image / Data URL, Payee Name)
+function getPaymentSettings() {
+    const defaultSettings = {
+        upiId: 'sonunishad.digrowfa@okaxis',
+        payeeName: 'Sonu Nishad',
+        planAmount: '99',
+        qrImage: '' // Custom QR image url or base64 data url
+    };
+    try {
+        if (!fs.existsSync(SETTINGS_FILE)) {
+            if (fs.existsSync(INITIAL_SETTINGS_FILE)) {
+                return JSON.parse(fs.readFileSync(INITIAL_SETTINGS_FILE, 'utf8') || JSON.stringify(defaultSettings));
+            }
+            try {
+                fs.writeFileSync(SETTINGS_FILE, JSON.stringify(defaultSettings, null, 2), 'utf8');
+            } catch (e) {}
+            return defaultSettings;
+        }
+        const data = fs.readFileSync(SETTINGS_FILE, 'utf8');
+        return Object.assign(defaultSettings, JSON.parse(data || '{}'));
+    } catch (err) {
+        return defaultSettings;
+    }
+}
+
+function savePaymentSettings(settings) {
+    try {
+        fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2), 'utf8');
+        return true;
+    } catch (err) {
+        console.error('Error writing settings.json:', err);
+        return false;
+    }
+}
+
+// Payment Submissions & Manual Activation Storage
+function getPaymentRequests() {
+    try {
+        if (!fs.existsSync(PAYMENTS_FILE)) {
+            if (fs.existsSync(INITIAL_PAYMENTS_FILE)) {
+                return JSON.parse(fs.readFileSync(INITIAL_PAYMENTS_FILE, 'utf8') || '[]');
+            }
+            try {
+                fs.writeFileSync(PAYMENTS_FILE, '[]', 'utf8');
+            } catch (e) {}
+            return [];
+        }
+        const data = fs.readFileSync(PAYMENTS_FILE, 'utf8');
+        return JSON.parse(data || '[]');
+    } catch (err) {
+        return [];
+    }
+}
+
+function savePaymentRequests(list) {
+    try {
+        fs.writeFileSync(PAYMENTS_FILE, JSON.stringify(list, null, 2), 'utf8');
+        return true;
+    } catch (err) {
+        console.error('Error writing payments.json:', err);
         return false;
     }
 }
@@ -416,69 +484,202 @@ app.get('/api/plan/subscription', requireAuth, (req, res) => {
     res.json({ success: true, subscription: sub });
 });
 
-// Mock / Instant UPI/Card Renewal Handler (Extends validity by 30 days for ₹99)
-app.post('/api/plan/renew', requireAuth, (req, res) => {
-    const authHeader = req.headers['authorization'];
-    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-    const { paymentRef, paymentMethod = 'UPI' } = req.body || {};
+// Public / Authenticated Payment Settings (UPI ID, Payee, QR)
+app.get('/api/payment/settings', async (req, res) => {
+    const settings = getPaymentSettings();
+    const upiUri = `upi://pay?pa=${encodeURIComponent(settings.upiId)}&pn=${encodeURIComponent(settings.payeeName)}&am=${encodeURIComponent(settings.planAmount)}&cu=INR&tn=${encodeURIComponent('Google Review Booster Monthly Renewal')}`;
 
-    try {
-        const decoded = Buffer.from(token, 'base64url').toString('utf8');
-        const [username] = decoded.split(':');
-
-        const users = getUsers();
-        const userIndex = users.findIndex(u => u.username.toLowerCase() === username.toLowerCase());
-
-        let currentExpiry = new Date();
-        if (userIndex !== -1) {
-            const user = users[userIndex];
-            if (user.planValidUntil && new Date(user.planValidUntil) > currentExpiry) {
-                currentExpiry = new Date(user.planValidUntil);
-            }
-            // Add 30 days
-            const newExpiry = new Date(currentExpiry.getTime() + 30 * 24 * 60 * 60 * 1000);
-            users[userIndex].planValidUntil = newExpiry.toISOString();
-            users[userIndex].hasPaidRenewal = true;
-            users[userIndex].lastPayment = {
-                amount: '₹99',
-                method: paymentMethod,
-                ref: paymentRef || 'TXN_' + Date.now(),
-                date: new Date().toISOString()
-            };
-            saveUsers(users);
-
-            return res.json({
-                success: true,
-                message: 'Plan renewed successfully for 30 days (₹99)!',
-                subscription: getSubscriptionInfo(users[userIndex])
+    let generatedQr = settings.qrImage;
+    if (!generatedQr) {
+        try {
+            generatedQr = await QRCode.toDataURL(upiUri, {
+                errorCorrectionLevel: 'H',
+                margin: 2,
+                width: 280,
+                color: {
+                    dark: '#0f172a',
+                    light: '#ffffff'
+                }
             });
+        } catch (e) {
+            generatedQr = '';
         }
-
-        // Also renew businesses validity
-        const businesses = getBusinesses();
-        if (businesses.length > 0) {
-            businesses.forEach(b => {
-                const bExpiry = b.planValidUntil && new Date(b.planValidUntil) > new Date() ? new Date(b.planValidUntil) : new Date();
-                b.planValidUntil = new Date(bExpiry.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
-                b.hasPaidRenewal = true;
-            });
-            saveBusinesses(businesses);
-        }
-
-        return res.json({
-            success: true,
-            message: 'Plan renewed successfully for 30 days (₹99)!',
-            subscription: {
-                planName: 'Monthly Pro Plan (₹99/mo)',
-                daysRemaining: 30,
-                isExpired: false,
-                isTrial: false,
-                status: 'Active'
-            }
-        });
-    } catch (e) {
-        res.status(500).json({ success: false, error: 'Renewal processing failed' });
     }
+
+    res.json({
+        success: true,
+        settings: {
+            upiId: settings.upiId,
+            payeeName: settings.payeeName,
+            planAmount: settings.planAmount,
+            qrImage: generatedQr,
+            upiUri
+        }
+    });
+});
+
+// Admin Only: Update UPI Details & QR Image
+app.post('/api/admin/payment-settings', requireAuth, (req, res) => {
+    if (!req.isAdmin) {
+        return res.status(403).json({ error: 'Permission denied. Only Master Admin can update UPI payment settings.' });
+    }
+
+    const { upiId, payeeName, planAmount, qrImage } = req.body || {};
+    const settings = getPaymentSettings();
+
+    if (upiId) settings.upiId = cleanEnvVal(upiId);
+    if (payeeName) settings.payeeName = cleanEnvVal(payeeName);
+    if (planAmount) settings.planAmount = cleanEnvVal(planAmount, '99');
+    if (typeof qrImage === 'string') settings.qrImage = qrImage.trim();
+
+    savePaymentSettings(settings);
+    res.json({ success: true, message: 'UPI payment settings updated successfully', settings });
+});
+
+// User: Submit UPI Payment Confirmation (UTR / Transaction ID / Screenshot)
+app.post('/api/payment/submit', requireAuth, (req, res) => {
+    const { utrNumber, amount = '99', note = '' } = req.body || {};
+    const utr = cleanEnvVal(utrNumber);
+
+    if (!utr) {
+        return res.status(400).json({ error: 'Please enter the 12-digit UPI UTR / Transaction Reference number' });
+    }
+
+    const requests = getPaymentRequests();
+    const newReq = {
+        id: 'pay_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+        username: req.user,
+        utrNumber: utr,
+        amount: cleanEnvVal(amount, '99'),
+        note: cleanEnvVal(note),
+        status: 'PENDING', // PENDING, APPROVED, REJECTED
+        createdAt: new Date().toISOString()
+    };
+
+    requests.unshift(newReq);
+    savePaymentRequests(requests);
+
+    res.json({
+        success: true,
+        message: 'Payment details submitted! Admin will verify and activate your plan shortly.',
+        request: newReq
+    });
+});
+
+// User: Check status of payment requests
+app.get('/api/payment/my-requests', requireAuth, (req, res) => {
+    const requests = getPaymentRequests();
+    const my = requests.filter(r => r.username.toLowerCase() === req.user.toLowerCase());
+    res.json({ success: true, requests: my });
+});
+
+// Admin: List all payment requests & manual activations
+app.get('/api/admin/payments', requireAuth, (req, res) => {
+    if (!req.isAdmin) {
+        return res.status(403).json({ error: 'Permission denied. Only Master Admin can manage payments.' });
+    }
+    const requests = getPaymentRequests();
+    res.json({ success: true, requests });
+});
+
+// Admin: Manual Plan Activation / Approval
+app.post('/api/admin/activate-plan', requireAuth, (req, res) => {
+    if (!req.isAdmin) {
+        return res.status(403).json({ error: 'Permission denied. Only Master Admin can activate plans.' });
+    }
+
+    const { requestId, username, days = 30 } = req.body || {};
+    const targetUser = cleanEnvVal(username);
+
+    if (!targetUser) {
+        return res.status(400).json({ error: 'Username is required for plan activation' });
+    }
+
+    const daysToAdd = parseInt(days, 10) || 30;
+
+    // 1. Update User plan validity
+    const users = getUsers();
+    const userIndex = users.findIndex(u => u.username.toLowerCase() === targetUser.toLowerCase());
+
+    let newExpiry = new Date();
+    if (userIndex !== -1) {
+        const u = users[userIndex];
+        let currentExpiry = new Date();
+        if (u.planValidUntil && new Date(u.planValidUntil) > currentExpiry) {
+            currentExpiry = new Date(u.planValidUntil);
+        }
+        newExpiry = new Date(currentExpiry.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
+        users[userIndex].planValidUntil = newExpiry.toISOString();
+        users[userIndex].hasPaidRenewal = true;
+        saveUsers(users);
+    }
+
+    // 2. Update businesses belonging to this user
+    const businesses = getBusinesses();
+    businesses.forEach(b => {
+        if (b.ownerUsername && b.ownerUsername.toLowerCase() === targetUser.toLowerCase()) {
+            let bExpiry = new Date();
+            if (b.planValidUntil && new Date(b.planValidUntil) > bExpiry) {
+                bExpiry = new Date(b.planValidUntil);
+            }
+            b.planValidUntil = new Date(bExpiry.getTime() + daysToAdd * 24 * 60 * 60 * 1000).toISOString();
+            b.hasPaidRenewal = true;
+            b.enabled = true; // Auto-enable on payment approval
+        }
+    });
+    saveBusinesses(businesses);
+
+    // 3. Update payment request status if requestId provided
+    if (requestId) {
+        const requests = getPaymentRequests();
+        const reqItem = requests.find(r => r.id === requestId);
+        if (reqItem) {
+            reqItem.status = 'APPROVED';
+            reqItem.approvedAt = new Date().toISOString();
+            reqItem.approvedBy = req.user;
+            savePaymentRequests(requests);
+        }
+    }
+
+    res.json({
+        success: true,
+        message: `Plan manually activated for ${targetUser} for ${daysToAdd} days!`,
+        newExpiry: newExpiry.toISOString()
+    });
+});
+
+// Admin: Reject payment request
+app.post('/api/admin/reject-payment', requireAuth, (req, res) => {
+    if (!req.isAdmin) {
+        return res.status(403).json({ error: 'Permission denied.' });
+    }
+    const { requestId, reason = 'Invalid UTR' } = req.body || {};
+    const requests = getPaymentRequests();
+    const reqItem = requests.find(r => r.id === requestId);
+    if (reqItem) {
+        reqItem.status = 'REJECTED';
+        reqItem.rejectedReason = reason;
+        reqItem.rejectedAt = new Date().toISOString();
+        savePaymentRequests(requests);
+    }
+    res.json({ success: true, message: 'Payment marked as rejected' });
+});
+
+// Admin: Get all registered users and their validity status
+app.get('/api/admin/users', requireAuth, (req, res) => {
+    if (!req.isAdmin) {
+        return res.status(403).json({ error: 'Permission denied.' });
+    }
+    const users = getUsers();
+    const list = users.map(u => ({
+        id: u.id,
+        username: u.username,
+        businessName: u.businessName || '',
+        phone: u.phone || '',
+        createdAt: u.createdAt,
+        subscription: getSubscriptionInfo(u)
+    }));
+    res.json({ success: true, users: list });
 });
 
 // Business Management API Routes (Protected)
