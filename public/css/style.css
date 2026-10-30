@@ -611,28 +611,65 @@ body {
     }
 }
 
-/* Print Mode */
+/* Print Mode: ONLY the Standee Card UI is printed */
 @media print {
-    body {
-        background: white !important;
+    @page {
+        margin: 0;
+        size: auto;
     }
-    .app-header, .form-column, .biz-list-container, .poster-actions, footer {
-        display: none !important;
-    }
-    .grid-2 {
-        display: block !important;
+
+    html, body {
+        background: #ffffff !important;
         margin: 0 !important;
-    }
-    .poster-preview-card {
-        border: none !important;
-        box-shadow: none !important;
         padding: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
     }
-    .standee-frame {
-        max-width: 100% !important;
+
+    /* Hide everything on the page */
+    body * {
+        visibility: hidden !important;
+    }
+
+    /* Make ONLY the standee card and its inner content visible */
+    #printableStandee, #printableStandee * {
+        visibility: visible !important;
+    }
+
+    /* Center the standee card cleanly on the printed page */
+    #printableStandee {
+        position: absolute !important;
+        left: 50% !important;
+        top: 48% !important;
+        transform: translate(-50%, -50%) !important;
         width: 360px !important;
-        margin: 30px auto !important;
+        max-width: 90% !important;
+        margin: 0 auto !important;
+        padding: 28px 22px !important;
         border: 2px solid #cbd5e1 !important;
+        border-radius: 24px !important;
+        background: #ffffff !important;
         box-shadow: none !important;
+        page-break-inside: avoid !important;
+    }
+
+    #printableStandee .standee-biz-name {
+        font-size: 1.35rem !important;
+        color: #0f172a !important;
+    }
+
+    #printableStandee .stars-row {
+        color: #FBBC04 !important;
+        font-size: 1.5rem !important;
+    }
+
+    #printableStandee #qrcode canvas, 
+    #printableStandee #qrcode img {
+        width: 180px !important;
+        height: 180px !important;
+        display: block !important;
+        margin: 0 auto 12px !important;
     }
 }
