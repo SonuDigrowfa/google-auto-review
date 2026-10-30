@@ -43,25 +43,27 @@ function generateSessionToken(username) {
 }
 
 function verifySessionToken(token) {
-    if (!token) return false;
+    if (!token) return null;
     try {
         const decoded = Buffer.from(token, 'base64url').toString('utf8');
         const parts = decoded.split(':');
-        if (parts.length !== 3) return false;
+        if (parts.length !== 3) return null;
         const [username, timestamp, signature] = parts;
-
-        if (username !== ADMIN_USER) return false;
 
         const age = Date.now() - parseInt(timestamp, 10);
         // Valid for 7 days
         if (isNaN(age) || age < 0 || age > 7 * 24 * 60 * 60 * 1000) {
-            return false;
+            return null;
         }
 
         const expectedHmac = crypto.createHmac('sha256', SESSION_SECRET).update(`${username}:${timestamp}`).digest('hex');
-        return signature === expectedHmac;
+        if (signature !== expectedHmac) {
+            return null;
+        }
+
+        return username;
     } catch (e) {
-        return false;
+        return null;
     }
 }
 
@@ -204,9 +206,12 @@ function requireAuth(req, res, next) {
         return res.status(401).json({ error: 'Unauthorized: No token provided' });
     }
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
-    if (!verifySessionToken(token)) {
+    const sessionUser = verifySessionToken(token);
+    if (!sessionUser) {
         return res.status(401).json({ error: 'Unauthorized: Invalid or expired session' });
     }
+    req.user = sessionUser;
+    req.isAdmin = (sessionUser.toLowerCase() === ADMIN_USER.toLowerCase());
     next();
 }
 
@@ -479,7 +484,13 @@ app.post('/api/plan/renew', requireAuth, (req, res) => {
 // Business Management API Routes (Protected)
 app.get('/api/businesses', requireAuth, (req, res) => {
     const businesses = getBusinesses();
-    res.json({ success: true, businesses });
+    // Admin sees all businesses; registered users see their own businesses (or public demo if none)
+    if (req.isAdmin) {
+        return res.json({ success: true, businesses });
+    }
+
+    const userBiz = businesses.filter(b => b.ownerUsername && b.ownerUsername.toLowerCase() === req.user.toLowerCase());
+    res.json({ success: true, businesses: userBiz });
 });
 
 app.post('/api/businesses', requireAuth, (req, res) => {
@@ -501,6 +512,7 @@ app.post('/api/businesses', requireAuth, (req, res) => {
         seoKeywords: (seoKeywords || '').trim(),
         aiModel: aiModel || 'meta-llama/llama-3.3-70b-instruct',
         enabled: enabled !== false,
+        ownerUsername: req.user,
         planValidUntil: validUntil.toISOString(),
         hasPaidRenewal: false,
         createdAt: now.toISOString(),
@@ -521,6 +533,11 @@ app.put('/api/businesses/:id', requireAuth, (req, res) => {
     const index = businesses.findIndex(b => b.id === id);
     if (index === -1) {
         return res.status(404).json({ error: 'Business not found' });
+    }
+
+    // Permission check: admin or owner
+    if (!req.isAdmin && businesses[index].ownerUsername && businesses[index].ownerUsername.toLowerCase() !== req.user.toLowerCase()) {
+        return res.status(403).json({ error: 'Permission denied: You do not own this business profile' });
     }
 
     businesses[index] = {
@@ -548,6 +565,10 @@ app.patch('/api/businesses/:id/toggle', requireAuth, (req, res) => {
         return res.status(404).json({ error: 'Business not found' });
     }
 
+    if (!req.isAdmin && businesses[index].ownerUsername && businesses[index].ownerUsername.toLowerCase() !== req.user.toLowerCase()) {
+        return res.status(403).json({ error: 'Permission denied: You do not own this business profile' });
+    }
+
     const currentStatus = businesses[index].enabled !== false;
     businesses[index].enabled = !currentStatus;
     businesses[index].updatedAt = new Date().toISOString();
@@ -559,13 +580,16 @@ app.patch('/api/businesses/:id/toggle', requireAuth, (req, res) => {
 app.delete('/api/businesses/:id', requireAuth, (req, res) => {
     const { id } = req.params;
     let businesses = getBusinesses();
-    const initialLen = businesses.length;
-    businesses = businesses.filter(b => b.id !== id);
-
-    if (businesses.length === initialLen) {
+    const target = businesses.find(b => b.id === id);
+    if (!target) {
         return res.status(404).json({ error: 'Business not found' });
     }
 
+    if (!req.isAdmin && target.ownerUsername && target.ownerUsername.toLowerCase() !== req.user.toLowerCase()) {
+        return res.status(403).json({ error: 'Permission denied: You do not own this business profile' });
+    }
+
+    businesses = businesses.filter(b => b.id !== id);
     saveBusinesses(businesses);
     res.json({ success: true, message: 'Business deleted successfully' });
 });

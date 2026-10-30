@@ -155,7 +155,7 @@ async function checkAuth() {
             if (data.subscription) {
                 renderSubscriptionBar(data.subscription);
             }
-            showDashboardView();
+            showDashboardView(data.username);
             await loadBusinesses();
             await loadSubscription();
         } else {
@@ -210,7 +210,7 @@ async function handleRegister(e) {
                 renderSubscriptionBar(data.subscription);
             }
 
-            showDashboardView();
+            showDashboardView(data.username);
             await loadBusinesses();
         } else {
             showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Registration failed'));
@@ -241,7 +241,7 @@ async function handleLogin(e) {
             if (data.subscription) {
                 renderSubscriptionBar(data.subscription);
             }
-            showDashboardView();
+            showDashboardView(data.username);
             await loadBusinesses();
             await loadSubscription();
         } else {
@@ -344,23 +344,31 @@ async function handleLogout() {
     showToast('<i class="fa-solid fa-right-from-bracket"></i> Logged out');
 }
 
+let currentUsername = localStorage.getItem('logged_username') || '';
+
 function showLoginView() {
     document.getElementById('loginSection').style.display = 'block';
     document.getElementById('dashboardSection').style.display = 'none';
     document.getElementById('headerAuthArea').innerHTML = `
         <span style="font-size: 0.85rem; color: #64748b; font-weight: 600;">
-            <i class="fa-solid fa-lock"></i> Admin Locked
+            <i class="fa-solid fa-lock"></i> Portal Locked
         </span>
     `;
 }
 
-function showDashboardView() {
+function showDashboardView(username) {
+    if (username) {
+        currentUsername = username;
+        localStorage.setItem('logged_username', username);
+    }
+    const displayName = currentUsername || 'User';
+
     document.getElementById('loginSection').style.display = 'none';
     document.getElementById('dashboardSection').style.display = 'block';
     document.getElementById('headerAuthArea').innerHTML = `
         <div style="display: flex; align-items: center; gap: 10px;">
             <span style="font-size: 0.84rem; color: #334155; font-weight: 600;">
-                <i class="fa-solid fa-user-shield" style="color: var(--primary);"></i> Admin Logged In
+                <i class="fa-solid fa-circle-user" style="color: var(--primary);"></i> <b>${escapeHtml(displayName)}</b>
             </span>
             <button id="btnLogout" class="btn btn-outline" style="padding: 6px 12px; font-size: 0.8rem;">
                 <i class="fa-solid fa-right-from-bracket"></i> Logout
