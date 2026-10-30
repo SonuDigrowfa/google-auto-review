@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Google Review AI QR Generator & Admin</title>
+    <!-- FontAwesome 6 Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="/css/style.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
@@ -32,7 +34,9 @@
         <div id="loginSection" class="login-section" style="display: none;">
             <div class="card" style="box-shadow: 0 15px 35px rgba(0,0,0,0.08);">
                 <div style="text-align: center; margin-bottom: 20px;">
-                    <div style="font-size: 2.2rem; margin-bottom: 8px;">🔐</div>
+                    <div style="font-size: 2.2rem; margin-bottom: 8px; color: var(--primary);">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
                     <h2 class="card-title" style="justify-content: center;">Admin Login</h2>
                     <p class="card-subtitle" style="margin-bottom: 0;">Sign in to manage multiple QR codes & businesses</p>
                 </div>
@@ -50,7 +54,7 @@
                     </div>
 
                     <button type="submit" class="btn btn-primary btn-full btn-lg" style="margin-top: 10px;">
-                        <span>🚀 Sign In</span>
+                        <span><i class="fa-solid fa-right-to-bracket"></i> Sign In</span>
                     </button>
                 </form>
             </div>
@@ -64,14 +68,14 @@
                 <div class="biz-list-header">
                     <div>
                         <h2 class="card-title" style="margin-bottom: 2px;">
-                            <span>🏢</span> Saved QR Businesses
+                            <i class="fa-solid fa-building" style="color: var(--primary);"></i> Saved QR Businesses
                         </h2>
                         <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">
                             Manage multiple businesses. Click any business to view and print its QR poster.
                         </p>
                     </div>
                     <button id="btnAddNewBiz" class="btn btn-primary">
-                        <span>➕ Add New Business</span>
+                        <i class="fa-solid fa-plus"></i> Add New Business
                     </button>
                 </div>
 
@@ -88,7 +92,8 @@
                     <div class="card">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                             <h2 class="card-title" style="margin-bottom: 0;">
-                                <span id="formModeIcon">✏️</span> <span id="formModeTitle">Edit Business Details</span>
+                                <i id="formModeIcon" class="fa-solid fa-pen-to-square" style="color: var(--primary);"></i> 
+                                <span id="formModeTitle">Edit Business Details</span>
                             </h2>
                             <span id="activeBadge" class="chip active" style="font-size: 0.75rem;">Active</span>
                         </div>
@@ -108,16 +113,16 @@
                                 <label class="form-label">Business Category / Niche *</label>
                                 <input type="text" id="bizNiche" class="form-input" placeholder="e.g. Restaurant & Dine-in" required>
                                 
-                                <!-- Quick Category Chips -->
+                                <!-- Quick Category Chips with Icons -->
                                 <div class="chips-container" id="categoryChips">
-                                    <span class="chip" data-niche="Restaurant & Dine-in">🍽️ Restaurant</span>
-                                    <span class="chip" data-niche="Cafe & Bakery">☕ Cafe</span>
-                                    <span class="chip" data-niche="Salon, Spa & Haircut">💇 Salon & Spa</span>
-                                    <span class="chip" data-niche="Dental & Medical Clinic">🩺 Clinic / Doctor</span>
-                                    <span class="chip" data-niche="Fitness & Gym Center">💪 Gym & Fitness</span>
-                                    <span class="chip" data-niche="Car Repair & Auto Care">🚗 Car Service</span>
-                                    <span class="chip" data-niche="Retail & Clothing Store">🛍️ Retail Store</span>
-                                    <span class="chip" data-niche="Hotel & Resort">🏨 Hotel</span>
+                                    <span class="chip" data-niche="Restaurant & Dine-in"><i class="fa-solid fa-utensils"></i> Restaurant</span>
+                                    <span class="chip" data-niche="Cafe & Bakery"><i class="fa-solid fa-mug-hot"></i> Cafe</span>
+                                    <span class="chip" data-niche="Salon, Spa & Haircut"><i class="fa-solid fa-scissors"></i> Salon & Spa</span>
+                                    <span class="chip" data-niche="Dental & Medical Clinic"><i class="fa-solid fa-stethoscope"></i> Clinic / Doctor</span>
+                                    <span class="chip" data-niche="Fitness & Gym Center"><i class="fa-solid fa-dumbbell"></i> Gym & Fitness</span>
+                                    <span class="chip" data-niche="Car Repair & Auto Care"><i class="fa-solid fa-car"></i> Car Service</span>
+                                    <span class="chip" data-niche="Retail & Clothing Store"><i class="fa-solid fa-bag-shopping"></i> Retail Store</span>
+                                    <span class="chip" data-niche="Hotel & Resort"><i class="fa-solid fa-hotel"></i> Hotel</span>
                                 </div>
                             </div>
 
@@ -125,7 +130,7 @@
                                 <label class="form-label" for="googleLink">Google Review URL / Place ID *</label>
                                 <input type="text" id="googleLink" class="form-input" placeholder="e.g. https://g.page/r/.../review or Place ID (ChIJ...)" required>
                                 <span class="form-hint">
-                                    💡 <b>Direct Review Box:</b> Google Business Profile me <b>"Ask for reviews"</b> ka short link dalein, ya Place ID dalein. Customer seedha Google Write Review box me jayega!
+                                    <i class="fa-regular fa-lightbulb" style="color: var(--google-yellow);"></i> <b>Direct Review Box:</b> Google Business Profile me <b>"Ask for reviews"</b> ka short link dalein, ya Place ID dalein. Customer seedha Google Write Review box me jayega!
                                 </span>
                             </div>
 
@@ -141,7 +146,7 @@
 
                             <div style="display: flex; gap: 10px; margin-top: 14px;">
                                 <button type="submit" id="btnSaveBiz" class="btn btn-primary" style="flex: 2;">
-                                    <span>💾 Save Changes</span>
+                                    <i class="fa-solid fa-floppy-disk"></i> <span>Save Changes</span>
                                 </button>
                                 <button type="button" id="btnCancelEdit" class="btn btn-outline" style="flex: 1; display: none;">
                                     Cancel
@@ -155,7 +160,7 @@
                 <div class="preview-column">
                     <div class="poster-preview-card">
                         <h3 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 16px; color: #475569;">
-                            📄 Printable Standee / Counter Preview
+                            <i class="fa-solid fa-file-invoice"></i> Printable Standee / Counter Preview
                         </h3>
 
                         <!-- Printable Standee -->
@@ -163,18 +168,24 @@
                             <div class="standee-biz-name" id="previewBizName">Business Name</div>
                             <div class="standee-niche" id="previewNiche">Category</div>
 
-                            <div class="stars-row">
-                                ★★★★★
+                            <div class="stars-row" style="color: var(--google-yellow);">
+                                <i class="fa-solid fa-star"></i>
+                                <i class="fa-solid fa-star"></i>
+                                <i class="fa-solid fa-star"></i>
+                                <i class="fa-solid fa-star"></i>
+                                <i class="fa-solid fa-star"></i>
                             </div>
 
                             <p style="font-size: 0.9rem; font-weight: 700; color: #334155; margin-bottom: 12px;">
-                                ⭐ Love our service? Leave us a review! ⭐
+                                Love our service? Leave us a review!
                             </p>
 
                             <!-- QR Code Container -->
                             <div id="qrcode" style="display: flex; justify-content: center; margin-bottom: 12px;"></div>
 
-                            <div class="standee-cta">📲 Scan with Phone Camera</div>
+                            <div class="standee-cta">
+                                <i class="fa-solid fa-mobile-screen-button"></i> Scan with Phone Camera
+                            </div>
                             <p class="standee-subtext">
                                 AI drafts a 5-star review in 2 seconds & 1-tap submits to Google!
                             </p>
@@ -183,13 +194,13 @@
                         <!-- Actions -->
                         <div class="poster-actions">
                             <button id="btnPrint" class="btn btn-primary" style="flex: 1;">
-                                🖨️ Print Standee
+                                <i class="fa-solid fa-print"></i> Print Standee
                             </button>
                             <button id="btnCopyLink" class="btn btn-outline" style="flex: 1;">
-                                📋 Copy Link
+                                <i class="fa-solid fa-copy"></i> Copy Link
                             </button>
                             <button id="btnTest" class="btn btn-outline" style="flex: 1;">
-                                🚀 Test Page
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i> Test Page
                             </button>
                         </div>
                     </div>
@@ -198,7 +209,9 @@
 
             <!-- Workflow Guide -->
             <section class="card" style="margin-top: 32px;">
-                <h3 class="card-title">ℹ️ System Workflow & Security</h3>
+                <h3 class="card-title">
+                    <i class="fa-solid fa-circle-info" style="color: var(--primary);"></i> System Workflow & Security
+                </h3>
                 <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6; margin-top: 8px;">
                     Aap jitne chahe utne businesses save kar sakte hain (e.g. Sweet Shop, Cafe, Gym, Salon, Clinic). Har business ka apna unique QR code hoga jo uske specific niche ke mutabiq natural 5-star review auto-write karega aur bina kisi beech ke popup ke seedha Google ke Write Review box me redirect karega!
                 </p>

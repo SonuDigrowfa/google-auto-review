@@ -48,7 +48,7 @@ function setupEventListeners() {
         if (!activeBusiness) return;
         const link = `${window.location.origin}/review?id=${activeBusiness.id}`;
         navigator.clipboard.writeText(link);
-        showToast('📋 Review Link copied to clipboard!');
+        showToast('<i class="fa-solid fa-copy"></i> Review Link copied to clipboard!');
     });
 
     // Test customer page in new tab
@@ -115,14 +115,14 @@ async function handleLogin(e) {
         if (data.success && data.token) {
             currentToken = data.token;
             localStorage.setItem('admin_token', currentToken);
-            showToast('✅ Logged in successfully!');
+            showToast('<i class="fa-solid fa-check"></i> Logged in successfully!');
             showDashboardView();
             await loadBusinesses();
         } else {
-            showToast('❌ ' + (data.error || 'Invalid credentials'));
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Invalid credentials'));
         }
     } catch (err) {
-        showToast('❌ Login request failed');
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Login request failed');
     }
 }
 
@@ -138,14 +138,16 @@ async function handleLogout() {
     currentToken = '';
     localStorage.removeItem('admin_token');
     showLoginView();
-    showToast('Logged out');
+    showToast('<i class="fa-solid fa-right-from-bracket"></i> Logged out');
 }
 
 function showLoginView() {
     document.getElementById('loginSection').style.display = 'block';
     document.getElementById('dashboardSection').style.display = 'none';
     document.getElementById('headerAuthArea').innerHTML = `
-        <span style="font-size: 0.85rem; color: #64748b; font-weight: 600;">🔒 Admin Locked</span>
+        <span style="font-size: 0.85rem; color: #64748b; font-weight: 600;">
+            <i class="fa-solid fa-lock"></i> Admin Locked
+        </span>
     `;
 }
 
@@ -154,8 +156,12 @@ function showDashboardView() {
     document.getElementById('dashboardSection').style.display = 'block';
     document.getElementById('headerAuthArea').innerHTML = `
         <div style="display: flex; align-items: center; gap: 10px;">
-            <span style="font-size: 0.84rem; color: #334155; font-weight: 600;">👤 Admin Logged In</span>
-            <button id="btnLogout" class="btn btn-outline" style="padding: 6px 12px; font-size: 0.8rem;">🚪 Logout</button>
+            <span style="font-size: 0.84rem; color: #334155; font-weight: 600;">
+                <i class="fa-solid fa-user-shield" style="color: var(--primary);"></i> Admin Logged In
+            </span>
+            <button id="btnLogout" class="btn btn-outline" style="padding: 6px 12px; font-size: 0.8rem;">
+                <i class="fa-solid fa-right-from-bracket"></i> Logout
+            </button>
         </div>
     `;
     document.getElementById('btnLogout').addEventListener('click', handleLogout);
@@ -173,7 +179,6 @@ async function loadBusinesses() {
             renderBusinessList();
 
             if (businesses.length > 0) {
-                // Select first business by default
                 selectBusiness(businesses[0]);
             } else {
                 prepareAddNewBusiness();
@@ -181,7 +186,7 @@ async function loadBusinesses() {
         }
     } catch (err) {
         console.error('Error loading businesses:', err);
-        showToast('❌ Could not load saved businesses');
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Could not load saved businesses');
     }
 }
 
@@ -202,19 +207,21 @@ function renderBusinessList() {
             <div>
                 <div class="biz-card-top">
                     <div class="biz-card-name">${escapeHtml(biz.name)}</div>
-                    <span class="chip active" style="font-size: 0.72rem; padding: 2px 8px;">★ 5.0</span>
+                    <span class="chip active" style="font-size: 0.72rem; padding: 2px 8px;">
+                        <i class="fa-solid fa-star" style="color: var(--google-yellow);"></i> 5.0
+                    </span>
                 </div>
-                <div class="biz-card-niche">🏷️ ${escapeHtml(biz.niche)}</div>
+                <div class="biz-card-niche"><i class="fa-solid fa-tag"></i> ${escapeHtml(biz.niche)}</div>
             </div>
             <div class="biz-card-actions">
                 <button class="btn btn-outline btn-xs" onclick="selectBusinessById('${biz.id}')">
-                    👁️ View QR
+                    <i class="fa-solid fa-qrcode"></i> View QR
                 </button>
                 <button class="btn btn-outline btn-xs" onclick="editBusinessById('${biz.id}')">
-                    ✏️ Edit
+                    <i class="fa-solid fa-pen-to-square"></i> Edit
                 </button>
                 <button class="btn btn-danger-outline btn-xs" onclick="deleteBusinessById('${biz.id}')">
-                    🗑️ Delete
+                    <i class="fa-solid fa-trash"></i> Delete
                 </button>
             </div>
         `;
@@ -236,9 +243,10 @@ function selectBusiness(biz) {
     document.getElementById('previewBizName').innerText = biz.name;
     document.getElementById('previewNiche').innerText = biz.niche;
 
-    document.getElementById('formModeIcon').innerText = '✏️';
+    const modeIcon = document.getElementById('formModeIcon');
+    modeIcon.className = 'fa-solid fa-pen-to-square';
     document.getElementById('formModeTitle').innerText = 'Edit Business Details';
-    document.getElementById('btnSaveBiz').innerHTML = '<span>💾 Save Changes</span>';
+    document.getElementById('btnSaveBiz').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> <span>Save Changes</span>';
     document.getElementById('btnCancelEdit').style.display = 'none';
     document.getElementById('activeBadge').style.display = 'inline-block';
 
@@ -271,13 +279,13 @@ window.deleteBusinessById = async function(id) {
         });
         const data = await res.json();
         if (data.success) {
-            showToast('🗑️ Business deleted');
+            showToast('<i class="fa-solid fa-trash"></i> Business deleted');
             await loadBusinesses();
         } else {
-            showToast('❌ ' + (data.error || 'Failed to delete'));
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Failed to delete'));
         }
     } catch (e) {
-        showToast('❌ Error deleting business');
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error deleting business');
     }
 };
 
@@ -294,15 +302,16 @@ function prepareAddNewBusiness() {
     document.getElementById('previewBizName').innerText = 'New Business';
     document.getElementById('previewNiche').innerText = 'Category';
 
-    document.getElementById('formModeIcon').innerText = '➕';
+    const modeIcon = document.getElementById('formModeIcon');
+    modeIcon.className = 'fa-solid fa-plus';
     document.getElementById('formModeTitle').innerText = 'Add New Business QR Code';
-    document.getElementById('btnSaveBiz').innerHTML = '<span>✨ Create Business & QR</span>';
+    document.getElementById('btnSaveBiz').innerHTML = '<i class="fa-solid fa-plus"></i> <span>Create Business & QR</span>';
     document.getElementById('btnCancelEdit').style.display = 'inline-block';
     document.getElementById('activeBadge').style.display = 'none';
 
     renderBusinessList();
     const qrContainer = document.getElementById('qrcode');
-    qrContainer.innerHTML = '<p style="color: #94a3b8; font-size: 0.85rem; padding: 40px 0;">Save details to generate QR</p>';
+    qrContainer.innerHTML = '<p style="color: #94a3b8; font-size: 0.85rem; padding: 40px 0;"><i class="fa-solid fa-qrcode"></i> Save details to generate QR</p>';
     document.getElementById('businessForm').scrollIntoView({ behavior: 'smooth' });
 }
 
@@ -321,7 +330,6 @@ async function handleSaveBusiness(e) {
     try {
         let res;
         if (isCreatingNew || !bizId) {
-            // POST Create
             res = await fetch('/api/businesses', {
                 method: 'POST',
                 headers: {
@@ -331,7 +339,6 @@ async function handleSaveBusiness(e) {
                 body: JSON.stringify(payload)
             });
         } else {
-            // PUT Update
             res = await fetch(`/api/businesses/${bizId}`, {
                 method: 'PUT',
                 headers: {
@@ -344,14 +351,14 @@ async function handleSaveBusiness(e) {
 
         const data = await res.json();
         if (data.success && data.business) {
-            showToast('✅ Business saved successfully!');
+            showToast('<i class="fa-solid fa-check"></i> Business saved successfully!');
             await loadBusinesses();
             selectBusiness(data.business);
         } else {
-            showToast('❌ ' + (data.error || 'Failed to save business'));
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Failed to save business'));
         }
     } catch (err) {
-        showToast('❌ Error saving business');
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error saving business');
     }
 }
 
@@ -376,9 +383,9 @@ function updateQRPreview() {
     });
 }
 
-function showToast(message) {
+function showToast(htmlMessage) {
     const toast = document.getElementById('toast');
-    toast.innerText = message;
+    toast.innerHTML = htmlMessage;
     toast.classList.add('show');
     setTimeout(() => {
         toast.classList.remove('show');

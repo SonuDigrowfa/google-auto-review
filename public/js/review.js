@@ -38,15 +38,64 @@ function getDirectReviewUrl(inputUrl) {
     return url;
 }
 
-// Default niche tags
+// Structured niche tags with FontAwesome icons (NO EMOJIS)
 const NICHE_TAGS = {
-    restaurant: ['😋 Delicious Food', '⚡ Fast Service', '💖 Polite Staff', '🧼 Clean & Hygienic', '🌿 Fresh Ingredients', '💰 Value for Money'],
-    cafe: ['☕ Great Coffee', '🍰 Fresh Pastries', '🛋️ Cozy Ambiance', '⚡ Fast WiFi', '💖 Friendly Staff', '🎶 Good Music'],
-    salon: ['✂️ Skilled Stylist', '💅 Relaxing Atmosphere', '🧴 Premium Products', '🧼 Super Hygienic', '💖 Courteous Staff', '💯 100% Satisfied'],
-    clinic: ['🩺 Gentle Doctor', '⏱️ Zero Waiting Time', '🧼 Sanitized Clinic', '🤝 Helpful Staff', '📋 Clear Guidance', '💊 Caring Treatment'],
-    gym: ['🏋️ Modern Equipment', '💪 Great Trainers', '🧼 Clean Locker Rooms', '🔥 High Energy Vibe', '🎵 Motivating Music', '🥇 Best Fitness Center'],
-    retail: ['🛍️ Huge Variety', '🏷️ Best Deals', '🤝 Helpful Staff', '⚡ Quick Checkout', '💎 Premium Quality', '👗 Trendy Collection'],
-    general: ['⭐ Professional Service', '⚡ Super Fast', '💖 Friendly Team', '👍 Highly Recommended', '💯 Top Quality', '💰 Fair Pricing']
+    restaurant: [
+        { icon: 'fa-utensils', label: 'Delicious Food' },
+        { icon: 'fa-bolt', label: 'Fast Service' },
+        { icon: 'fa-heart', label: 'Polite Staff' },
+        { icon: 'fa-wand-magic-sparkles', label: 'Clean & Hygienic' },
+        { icon: 'fa-leaf', label: 'Fresh Ingredients' },
+        { icon: 'fa-wallet', label: 'Value for Money' }
+    ],
+    cafe: [
+        { icon: 'fa-mug-hot', label: 'Great Coffee' },
+        { icon: 'fa-cookie-bite', label: 'Fresh Pastries' },
+        { icon: 'fa-couch', label: 'Cozy Ambiance' },
+        { icon: 'fa-wifi', label: 'Fast WiFi' },
+        { icon: 'fa-heart', label: 'Friendly Staff' },
+        { icon: 'fa-music', label: 'Good Music' }
+    ],
+    salon: [
+        { icon: 'fa-scissors', label: 'Skilled Stylist' },
+        { icon: 'fa-spa', label: 'Relaxing Atmosphere' },
+        { icon: 'fa-spray-can', label: 'Premium Products' },
+        { icon: 'fa-wand-magic-sparkles', label: 'Super Hygienic' },
+        { icon: 'fa-heart', label: 'Courteous Staff' },
+        { icon: 'fa-thumbs-up', label: '100% Satisfied' }
+    ],
+    clinic: [
+        { icon: 'fa-stethoscope', label: 'Gentle Doctor' },
+        { icon: 'fa-clock', label: 'Zero Waiting Time' },
+        { icon: 'fa-hand-holding-medical', label: 'Sanitized Clinic' },
+        { icon: 'fa-user-nurse', label: 'Helpful Staff' },
+        { icon: 'fa-clipboard-check', label: 'Clear Guidance' },
+        { icon: 'fa-heart-pulse', label: 'Caring Treatment' }
+    ],
+    gym: [
+        { icon: 'fa-dumbbell', label: 'Modern Equipment' },
+        { icon: 'fa-person-running', label: 'Great Trainers' },
+        { icon: 'fa-shower', label: 'Clean Locker Rooms' },
+        { icon: 'fa-fire-flame-curved', label: 'High Energy Vibe' },
+        { icon: 'fa-music', label: 'Motivating Music' },
+        { icon: 'fa-medal', label: 'Best Fitness Center' }
+    ],
+    retail: [
+        { icon: 'fa-bag-shopping', label: 'Huge Variety' },
+        { icon: 'fa-tags', label: 'Best Deals' },
+        { icon: 'fa-heart', label: 'Helpful Staff' },
+        { icon: 'fa-bolt', label: 'Quick Checkout' },
+        { icon: 'fa-gem', label: 'Premium Quality' },
+        { icon: 'fa-shirt', label: 'Trendy Collection' }
+    ],
+    general: [
+        { icon: 'fa-star', label: 'Professional Service' },
+        { icon: 'fa-bolt', label: 'Super Fast' },
+        { icon: 'fa-heart', label: 'Friendly Team' },
+        { icon: 'fa-thumbs-up', label: 'Highly Recommended' },
+        { icon: 'fa-circle-check', label: 'Top Quality' },
+        { icon: 'fa-wallet', label: 'Fair Pricing' }
+    ]
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -97,18 +146,18 @@ function setupSentimentChips() {
 
     const lowerNiche = bizNiche.toLowerCase();
     const nicheKey = Object.keys(NICHE_TAGS).find(k => lowerNiche.includes(k)) || 'general';
-    const tags = NICHE_TAGS[nicheKey] || NICHE_TAGS.general;
+    const tagList = NICHE_TAGS[nicheKey] || NICHE_TAGS.general;
 
-    tags.forEach(tag => {
+    tagList.forEach(item => {
         const chip = document.createElement('span');
         chip.className = 'chip';
-        chip.innerText = tag;
+        chip.innerHTML = `<i class="fa-solid ${item.icon}"></i> ${item.label}`;
         chip.addEventListener('click', () => {
             chip.classList.toggle('active');
             if (chip.classList.contains('active')) {
-                selectedHighlights.push(tag.replace(/^[^\w\s]+/, '').trim());
+                selectedHighlights.push(item.label);
             } else {
-                selectedHighlights = selectedHighlights.filter(t => t !== tag.replace(/^[^\w\s]+/, '').trim());
+                selectedHighlights = selectedHighlights.filter(t => t !== item.label);
             }
             generateReview();
         });
@@ -134,9 +183,8 @@ async function generateReview() {
 
     const textarea = document.getElementById('reviewText');
     const refreshIcon = document.getElementById('refreshIcon');
-    refreshIcon.style.display = 'inline-block';
-    refreshIcon.classList.add('pulse-loader');
-    textarea.value = '✍️ AI is writing your 5-star review...';
+    refreshIcon.classList.add('fa-spin');
+    textarea.value = 'AI is writing your personalized 5-star review...';
 
     let clientSavedKey = '';
     const savedSettings = localStorage.getItem('google_review_booster_settings');
@@ -173,7 +221,7 @@ async function generateReview() {
         textarea.value = "Amazing service and wonderful experience. Definitely 5 stars!";
     } finally {
         isGenerating = false;
-        refreshIcon.classList.remove('pulse-loader');
+        refreshIcon.classList.remove('fa-spin');
     }
 }
 
@@ -181,12 +229,12 @@ async function generateReview() {
 async function handleDirectPostToGoogle() {
     const text = document.getElementById('reviewText').value.trim();
     if (!text) {
-        showToast('Please wait for the review to generate or write one!');
+        showToast('<i class="fa-solid fa-circle-exclamation"></i> Please wait for the review to generate or write one!');
         return;
     }
 
     const btn = document.getElementById('btnSubmitGoogle');
-    btn.innerHTML = '<span>✅ Copied! Opening Google...</span>';
+    btn.innerHTML = '<span><i class="fa-solid fa-check"></i> Copied! Opening Google...</span>';
     btn.style.backgroundColor = '#059669';
 
     // 1. Copy to clipboard
@@ -213,9 +261,9 @@ async function handleDirectPostToGoogle() {
     }, 250);
 }
 
-function showToast(message) {
+function showToast(htmlMessage) {
     const toast = document.getElementById('toast');
-    toast.innerText = message;
+    toast.innerHTML = htmlMessage;
     toast.classList.add('show');
     setTimeout(() => {
         toast.classList.remove('show');

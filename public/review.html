@@ -4,14 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Write a Review</title>
+    <!-- FontAwesome 6 Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="/css/style.css">
     <style>
         .star-rating-display {
-            font-size: 1.8rem;
+            font-size: 1.6rem;
             color: #FBBC04;
             display: flex;
             justify-content: center;
-            gap: 4px;
+            gap: 6px;
             margin: 8px 0;
         }
         .lang-toggle {
@@ -36,18 +38,6 @@
             color: white;
             border-color: #4285F4;
         }
-        .copy-banner {
-            background: #ecfdf5;
-            border: 1px solid #a7f3d0;
-            color: #065f46;
-            padding: 10px 14px;
-            border-radius: 10px;
-            font-size: 0.85rem;
-            margin-bottom: 12px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
     </style>
 </head>
 <body class="review-page-body">
@@ -61,7 +51,11 @@
                 <p id="bizSubtitle" style="font-size: 0.85rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 600;">Category</p>
                 
                 <div class="star-rating-display">
-                    ★★★★★
+                    <i class="fa-solid fa-star"></i>
+                    <i class="fa-solid fa-star"></i>
+                    <i class="fa-solid fa-star"></i>
+                    <i class="fa-solid fa-star"></i>
+                    <i class="fa-solid fa-star"></i>
                 </div>
                 <p style="font-size: 0.88rem; color: #334155; font-weight: 600;">
                     Thank you for visiting! Please share your experience.
@@ -72,7 +66,9 @@
 
             <!-- Language Switcher -->
             <div style="text-align: center;">
-                <span style="font-size: 0.8rem; color: #64748b; font-weight: 600;">Language / भाषा:</span>
+                <span style="font-size: 0.8rem; color: #64748b; font-weight: 600;">
+                    <i class="fa-solid fa-globe"></i> Language / भाषा:
+                </span>
                 <div class="lang-toggle" id="langButtons">
                     <button class="lang-btn active" data-lang="English">English</button>
                     <button class="lang-btn" data-lang="Hinglish">Hinglish</button>
@@ -80,13 +76,13 @@
                 </div>
             </div>
 
-            <!-- What did you like? (Tags) -->
+            <!-- What did you like? (Tags with Icons) -->
             <div style="margin-top: 10px;">
                 <label style="font-size: 0.84rem; font-weight: 700; color: #475569; display: block; margin-bottom: 6px;">
-                    ✨ What made it special? (Tap to customize)
+                    <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--primary);"></i> What made it special? (Tap to customize)
                 </label>
                 <div class="chips-container" id="sentimentChips">
-                    <!-- Populated dynamically based on niche -->
+                    <!-- Populated dynamically with clean icons -->
                 </div>
             </div>
 
@@ -94,23 +90,23 @@
             <div class="review-box" style="margin-top: 18px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                     <span style="font-size: 0.78rem; font-weight: 700; color: #4285F4; text-transform: uppercase; letter-spacing: 0.5px;">
-                        🤖 AI Generated Review (Editable)
+                        <i class="fa-solid fa-robot"></i> AI Generated Review (Editable)
                     </span>
                     <button id="btnRefresh" style="background: none; border: none; font-size: 0.82rem; color: #475569; cursor: pointer; display: flex; align-items: center; gap: 4px; font-weight: 600;">
-                        <span id="refreshIcon">🔄</span> New Draft
+                        <i id="refreshIcon" class="fa-solid fa-rotate-right"></i> <span>New Draft</span>
                     </button>
                 </div>
-                <textarea id="reviewText" class="review-textarea" placeholder="Generating positive review for you..."></textarea>
+                <textarea id="reviewText" class="review-textarea" placeholder="AI is writing your positive review..."></textarea>
             </div>
 
             <!-- Action Button -->
             <button id="btnSubmitGoogle" class="btn btn-primary btn-full btn-lg" style="margin-top: 14px; font-size: 1.05rem; box-shadow: 0 8px 20px rgba(66, 133, 244, 0.35);">
-                <span>🚀 1-Tap: Post on Google Review</span> <span>⭐⭐⭐⭐⭐</span>
+                <span><i class="fa-solid fa-arrow-up-right-from-square"></i> 1-Tap: Post on Google Review</span>
             </button>
 
             <div style="text-align: center; margin-top: 12px;">
                 <span style="font-size: 0.78rem; color: #64748b; font-weight: 500;">
-                    💡 Button dabate hi review copy hoga aur direct <b>Google Write Review</b> screen khulegi!
+                    <i class="fa-regular fa-lightbulb" style="color: var(--google-yellow);"></i> Button dabate hi review copy hoga aur direct <b>Google Write Review</b> screen khulegi!
                 </span>
             </div>
         </div>
@@ -121,4 +117,3 @@
     <script src="/js/review.js"></script>
 </body>
 </html>
-
