@@ -1,10 +1,10 @@
 [
   {
-    "id": "biz_default_1",
-    "name": "Royal Spice Restaurant & Cafe",
-    "niche": "Restaurant & Dine-in",
-    "googleLink": "https://search.google.com/local/writereview?placeid=ChIJN1t_tDeuEmsRUsoyG83frY4",
-    "aiModel": "meta-llama/llama-3.3-70b-instruct",
-    "createdAt": "2026-10-30T10:00:00.000Z"
+    "id": "biz_1793340643577_340p",
+    "name": "JD Valet Services",
+    "niche": "Valet parking service",
+    "googleLink": "https://share.google/Xqcr4CjgPA4DsZqln",
+    "aiModel": "openai/gpt-4o-mini",
+    "createdAt": "2026-10-30T06:10:43.579Z"
   }
 ]
