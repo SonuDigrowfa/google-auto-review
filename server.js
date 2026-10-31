@@ -12,17 +12,7 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Storage configuration: Use /tmp on Vercel/serverless environments to avoid read-only filesystem errors
-const IS_VERCEL = !!process.env.VERCEL;
-const DATA_DIR = IS_VERCEL ? '/tmp' : path.join(__dirname, 'data');
-const DATA_FILE = path.join(DATA_DIR, 'businesses.json');
-const INITIAL_DATA_FILE = path.join(__dirname, 'data', 'businesses.json');
-const USERS_FILE = path.join(DATA_DIR, 'users.json');
-const INITIAL_USERS_FILE = path.join(__dirname, 'data', 'users.json');
-const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
-const INITIAL_SETTINGS_FILE = path.join(__dirname, 'data', 'settings.json');
-const PAYMENTS_FILE = path.join(DATA_DIR, 'payments.json');
-const INITIAL_PAYMENTS_FILE = path.join(__dirname, 'data', 'payments.json');
+const db = require('./db');
 
 function cleanEnvVal(val, defaultVal = '') {
     if (!val) return defaultVal;
@@ -75,151 +65,9 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Business JSON Storage Helpers
-function getBusinesses() {
-    try {
-        if (!fs.existsSync(DATA_FILE)) {
-            let initialData = '[]';
-            if (fs.existsSync(INITIAL_DATA_FILE)) {
-                initialData = fs.readFileSync(INITIAL_DATA_FILE, 'utf8');
-            }
-            try {
-                fs.writeFileSync(DATA_FILE, initialData, 'utf8');
-            } catch (writeErr) {
-                console.warn('Could not write initial data to', DATA_FILE, writeErr.message);
-                return JSON.parse(initialData || '[]');
-            }
-            return JSON.parse(initialData || '[]');
-        }
-        const data = fs.readFileSync(DATA_FILE, 'utf8');
-        return JSON.parse(data || '[]');
-    } catch (err) {
-        console.error('Error reading businesses.json:', err);
-        try {
-            if (fs.existsSync(INITIAL_DATA_FILE)) {
-                return JSON.parse(fs.readFileSync(INITIAL_DATA_FILE, 'utf8') || '[]');
-            }
-        } catch (e) {}
-        return [];
-    }
-}
-
-function saveBusinesses(list) {
-    try {
-        fs.writeFileSync(DATA_FILE, JSON.stringify(list, null, 2), 'utf8');
-        return true;
-    } catch (err) {
-        console.error('Error writing businesses.json:', err);
-        return false;
-    }
-}
-
-// User & Subscription Storage Helpers
-function getUsers() {
-    try {
-        if (!fs.existsSync(USERS_FILE)) {
-            let initialData = '[]';
-            if (fs.existsSync(INITIAL_USERS_FILE)) {
-                initialData = fs.readFileSync(INITIAL_USERS_FILE, 'utf8');
-            }
-            try {
-                fs.writeFileSync(USERS_FILE, initialData, 'utf8');
-            } catch (writeErr) {
-                return JSON.parse(initialData || '[]');
-            }
-            return JSON.parse(initialData || '[]');
-        }
-        const data = fs.readFileSync(USERS_FILE, 'utf8');
-        return JSON.parse(data || '[]');
-    } catch (err) {
-        console.error('Error reading users.json:', err);
-        try {
-            if (fs.existsSync(INITIAL_USERS_FILE)) {
-                return JSON.parse(fs.readFileSync(INITIAL_USERS_FILE, 'utf8') || '[]');
-            }
-        } catch (e) {}
-        return [];
-    }
-}
-
-function saveUsers(list) {
-    try {
-        fs.writeFileSync(USERS_FILE, JSON.stringify(list, null, 2), 'utf8');
-        return true;
-    } catch (err) {
-        console.error('Error writing users.json:', err);
-        return false;
-    }
-}
-
-// Payment Settings Storage (Admin UPI ID, QR Image / Data URL, Payee Name)
-function getPaymentSettings() {
-    const defaultSettings = {
-        upiId: 'sonunishad.digrowfa@okaxis',
-        payeeName: 'Sonu Nishad',
-        planAmount: '99',
-        qrImage: '' // Custom QR image url or base64 data url
-    };
-    try {
-        if (!fs.existsSync(SETTINGS_FILE)) {
-            if (fs.existsSync(INITIAL_SETTINGS_FILE)) {
-                return JSON.parse(fs.readFileSync(INITIAL_SETTINGS_FILE, 'utf8') || JSON.stringify(defaultSettings));
-            }
-            try {
-                fs.writeFileSync(SETTINGS_FILE, JSON.stringify(defaultSettings, null, 2), 'utf8');
-            } catch (e) {}
-            return defaultSettings;
-        }
-        const data = fs.readFileSync(SETTINGS_FILE, 'utf8');
-        return Object.assign(defaultSettings, JSON.parse(data || '{}'));
-    } catch (err) {
-        return defaultSettings;
-    }
-}
-
-function savePaymentSettings(settings) {
-    try {
-        fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2), 'utf8');
-        return true;
-    } catch (err) {
-        console.error('Error writing settings.json:', err);
-        return false;
-    }
-}
-
-// Payment Submissions & Manual Activation Storage
-function getPaymentRequests() {
-    try {
-        if (!fs.existsSync(PAYMENTS_FILE)) {
-            if (fs.existsSync(INITIAL_PAYMENTS_FILE)) {
-                return JSON.parse(fs.readFileSync(INITIAL_PAYMENTS_FILE, 'utf8') || '[]');
-            }
-            try {
-                fs.writeFileSync(PAYMENTS_FILE, '[]', 'utf8');
-            } catch (e) {}
-            return [];
-        }
-        const data = fs.readFileSync(PAYMENTS_FILE, 'utf8');
-        return JSON.parse(data || '[]');
-    } catch (err) {
-        return [];
-    }
-}
-
-function savePaymentRequests(list) {
-    try {
-        fs.writeFileSync(PAYMENTS_FILE, JSON.stringify(list, null, 2), 'utf8');
-        return true;
-    } catch (err) {
-        console.error('Error writing payments.json:', err);
-        return false;
-    }
-}
-
 // Subscription helper: Calculate plan status, validity, and remaining days
-function getSubscriptionInfo(userOrBiz) {
-    const settings = getPaymentSettings();
-    const currentPrice = settings.planAmount || '99';
+function getSubscriptionInfo(userOrBiz, optionalSettings) {
+    const currentPrice = (optionalSettings && optionalSettings.planAmount) ? optionalSettings.planAmount : '99';
     const now = new Date();
     // Default trial is 30 days from registration / creation
     let validUntil = userOrBiz.planValidUntil ? new Date(userOrBiz.planValidUntil) : null;
@@ -290,7 +138,7 @@ function requireAuth(req, res, next) {
 
 // Auth API Routes
 // Auth API Routes (Login & Registration with 1-Month Free Plan)
-app.post('/api/auth/register', (req, res) => {
+app.post('/api/auth/register', async (req, res) => {
     const { username, password, businessName, phone } = req.body || {};
     const u = cleanEnvVal(username, '');
     const p = cleanEnvVal(password, '');
@@ -307,7 +155,7 @@ app.post('/api/auth/register', (req, res) => {
         return res.status(400).json({ success: false, error: 'Password must be at least 6 characters' });
     }
 
-    const users = getUsers();
+    const users = await db.getUsers();
     if (users.find(user => user.username.toLowerCase() === u.toLowerCase())) {
         return res.status(400).json({ success: false, error: 'Username is already registered. Please login.' });
     }
@@ -331,10 +179,11 @@ app.post('/api/auth/register', (req, res) => {
     };
 
     users.push(newUser);
-    saveUsers(users);
+    await db.saveUsers(users);
 
     const token = generateSessionToken(u);
-    const sub = getSubscriptionInfo(newUser);
+    const settings = await db.getPaymentSettings();
+    const sub = getSubscriptionInfo(newUser, settings);
 
     return res.json({
         success: true,
@@ -345,7 +194,7 @@ app.post('/api/auth/register', (req, res) => {
     });
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
     const { username, password } = req.body || {};
     const inputUser = cleanEnvVal(username, '');
     const inputPass = cleanEnvVal(password, '');
@@ -375,13 +224,14 @@ app.post('/api/auth/login', (req, res) => {
     }
 
     // 2. Check registered users database
-    const users = getUsers();
+    const users = await db.getUsers();
     const hash = crypto.createHash('sha256').update(inputPass).digest('hex');
     const user = users.find(u => u.username.toLowerCase() === inputUser.toLowerCase() && u.passwordHash === hash);
 
     if (user) {
         const token = generateSessionToken(user.username);
-        const sub = getSubscriptionInfo(user);
+        const settings = await db.getPaymentSettings();
+        const sub = getSubscriptionInfo(user, settings);
         return res.json({
             success: true,
             token,
@@ -398,7 +248,7 @@ app.post('/api/auth/logout', (req, res) => {
     res.json({ success: true, message: 'Logged out successfully' });
 });
 
-app.get('/api/auth/status', (req, res) => {
+app.get('/api/auth/status', async (req, res) => {
     const authHeader = req.headers['authorization'];
     if (!authHeader) {
         return res.json({ authenticated: false });
@@ -429,14 +279,15 @@ app.get('/api/auth/status', (req, res) => {
             });
         }
 
-        const users = getUsers();
+        const users = await db.getUsers();
         const user = users.find(u => u.username.toLowerCase() === username.toLowerCase());
         if (user) {
+            const settings = await db.getPaymentSettings();
             return res.json({
                 authenticated: true,
                 username: user.username,
                 isAdmin: false,
-                subscription: getSubscriptionInfo(user)
+                subscription: getSubscriptionInfo(user, settings)
             });
         }
     } catch (e) {}
@@ -445,7 +296,7 @@ app.get('/api/auth/status', (req, res) => {
 });
 
 // Plan & Renewal API (₹99 / Month Renewal)
-app.get('/api/plan/subscription', requireAuth, (req, res) => {
+app.get('/api/plan/subscription', requireAuth, async (req, res) => {
     const authHeader = req.headers['authorization'];
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
     try {
@@ -466,20 +317,21 @@ app.get('/api/plan/subscription', requireAuth, (req, res) => {
             });
         }
 
-        const users = getUsers();
+        const users = await db.getUsers();
         const user = users.find(u => u.username.toLowerCase() === username.toLowerCase());
         if (user) {
+            const settings = await db.getPaymentSettings();
             return res.json({
                 success: true,
-                subscription: getSubscriptionInfo(user)
+                subscription: getSubscriptionInfo(user, settings)
             });
         }
     } catch (e) {}
 
     // Fallback: Check business level subscription
-    const businesses = getBusinesses();
-    const settings = getPaymentSettings();
-    const sub = businesses.length > 0 ? getSubscriptionInfo(businesses[0]) : {
+    const businesses = await db.getBusinesses();
+    const settings = await db.getPaymentSettings();
+    const sub = businesses.length > 0 ? getSubscriptionInfo(businesses[0], settings) : {
         planName: 'Free Trial (1 Month)',
         price: `₹${settings.planAmount || '99'}/month`,
         planAmount: settings.planAmount || '99',
@@ -494,7 +346,7 @@ app.get('/api/plan/subscription', requireAuth, (req, res) => {
 
 // Public / Authenticated Payment Settings (UPI ID, Payee, QR)
 app.get('/api/payment/settings', async (req, res) => {
-    const settings = getPaymentSettings();
+    const settings = await db.getPaymentSettings();
     const upiUri = `upi://pay?pa=${encodeURIComponent(settings.upiId)}&pn=${encodeURIComponent(settings.payeeName)}&am=${encodeURIComponent(settings.planAmount)}&cu=INR&tn=${encodeURIComponent('Google Review Booster Monthly Renewal')}`;
 
     let generatedQr = settings.qrImage;
@@ -527,25 +379,25 @@ app.get('/api/payment/settings', async (req, res) => {
 });
 
 // Admin Only: Update UPI Details & QR Image
-app.post('/api/admin/payment-settings', requireAuth, (req, res) => {
+app.post('/api/admin/payment-settings', requireAuth, async (req, res) => {
     if (!req.isAdmin) {
         return res.status(403).json({ error: 'Permission denied. Only Master Admin can update UPI payment settings.' });
     }
 
     const { upiId, payeeName, planAmount, qrImage } = req.body || {};
-    const settings = getPaymentSettings();
+    const settings = await db.getPaymentSettings();
 
     if (upiId) settings.upiId = cleanEnvVal(upiId);
     if (payeeName) settings.payeeName = cleanEnvVal(payeeName);
     if (planAmount) settings.planAmount = cleanEnvVal(planAmount, '99');
     if (typeof qrImage === 'string') settings.qrImage = qrImage.trim();
 
-    savePaymentSettings(settings);
+    await db.savePaymentSettings(settings);
     res.json({ success: true, message: 'UPI payment settings updated successfully', settings });
 });
 
 // User: Submit UPI Payment Confirmation (UTR / Transaction ID / Screenshot)
-app.post('/api/payment/submit', requireAuth, (req, res) => {
+app.post('/api/payment/submit', requireAuth, async (req, res) => {
     const { utrNumber, amount = '99', paymentType = 'RENEWAL', note = '' } = req.body || {};
     const utr = cleanEnvVal(utrNumber);
 
@@ -553,7 +405,7 @@ app.post('/api/payment/submit', requireAuth, (req, res) => {
         return res.status(400).json({ error: 'Please enter the 12-digit UPI UTR / Transaction Reference number' });
     }
 
-    const requests = getPaymentRequests();
+    const requests = await db.getPaymentRequests();
     const newReq = {
         id: 'pay_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
         username: req.user,
@@ -566,7 +418,7 @@ app.post('/api/payment/submit', requireAuth, (req, res) => {
     };
 
     requests.unshift(newReq);
-    savePaymentRequests(requests);
+    await db.savePaymentRequests(requests);
 
     res.json({
         success: true,
@@ -576,23 +428,23 @@ app.post('/api/payment/submit', requireAuth, (req, res) => {
 });
 
 // User: Check status of payment requests
-app.get('/api/payment/my-requests', requireAuth, (req, res) => {
-    const requests = getPaymentRequests();
+app.get('/api/payment/my-requests', requireAuth, async (req, res) => {
+    const requests = await db.getPaymentRequests();
     const my = requests.filter(r => r.username.toLowerCase() === req.user.toLowerCase());
     res.json({ success: true, requests: my });
 });
 
 // Admin: List all payment requests & manual activations
-app.get('/api/admin/payments', requireAuth, (req, res) => {
+app.get('/api/admin/payments', requireAuth, async (req, res) => {
     if (!req.isAdmin) {
         return res.status(403).json({ error: 'Permission denied. Only Master Admin can manage payments.' });
     }
-    const requests = getPaymentRequests();
+    const requests = await db.getPaymentRequests();
     res.json({ success: true, requests });
 });
 
 // Admin: Manual Plan Activation / Approval
-app.post('/api/admin/activate-plan', requireAuth, (req, res) => {
+app.post('/api/admin/activate-plan', requireAuth, async (req, res) => {
     if (!req.isAdmin) {
         return res.status(403).json({ error: 'Permission denied. Only Master Admin can activate plans.' });
     }
@@ -607,8 +459,8 @@ app.post('/api/admin/activate-plan', requireAuth, (req, res) => {
     const daysToAdd = parseInt(days, 10) || 30;
 
     let isExtraBusiness = paymentType === 'EXTRA_BUSINESS';
+    const requests = await db.getPaymentRequests();
     if (requestId) {
-        const requests = getPaymentRequests();
         const reqItem = requests.find(r => r.id === requestId);
         if (reqItem) {
             if (reqItem.paymentType === 'EXTRA_BUSINESS') {
@@ -617,12 +469,12 @@ app.post('/api/admin/activate-plan', requireAuth, (req, res) => {
             reqItem.status = 'APPROVED';
             reqItem.approvedAt = new Date().toISOString();
             reqItem.approvedBy = req.user;
-            savePaymentRequests(requests);
+            await db.savePaymentRequests(requests);
         }
     }
 
     // 1. Update User plan validity and allowed businesses
-    const users = getUsers();
+    const users = await db.getUsers();
     const userIndex = users.findIndex(u => u.username.toLowerCase() === targetUser.toLowerCase());
 
     let newExpiry = new Date();
@@ -638,11 +490,11 @@ app.post('/api/admin/activate-plan', requireAuth, (req, res) => {
         newExpiry = new Date(currentExpiry.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
         users[userIndex].planValidUntil = newExpiry.toISOString();
         users[userIndex].hasPaidRenewal = true;
-        saveUsers(users);
+        await db.saveUsers(users);
     }
 
     // 2. Update businesses belonging to this user
-    const businesses = getBusinesses();
+    const businesses = await db.getBusinesses();
     businesses.forEach(b => {
         if (b.ownerUsername && b.ownerUsername.toLowerCase() === targetUser.toLowerCase()) {
             let bExpiry = new Date();
@@ -654,19 +506,7 @@ app.post('/api/admin/activate-plan', requireAuth, (req, res) => {
             b.enabled = true; // Auto-enable on payment approval
         }
     });
-    saveBusinesses(businesses);
-
-    // 3. Update payment request status if requestId provided
-    if (requestId) {
-        const requests = getPaymentRequests();
-        const reqItem = requests.find(r => r.id === requestId);
-        if (reqItem) {
-            reqItem.status = 'APPROVED';
-            reqItem.approvedAt = new Date().toISOString();
-            reqItem.approvedBy = req.user;
-            savePaymentRequests(requests);
-        }
-    }
+    await db.saveBusinesses(businesses);
 
     res.json({
         success: true,
@@ -676,48 +516,49 @@ app.post('/api/admin/activate-plan', requireAuth, (req, res) => {
 });
 
 // Admin: Reject payment request
-app.post('/api/admin/reject-payment', requireAuth, (req, res) => {
+app.post('/api/admin/reject-payment', requireAuth, async (req, res) => {
     if (!req.isAdmin) {
         return res.status(403).json({ error: 'Permission denied.' });
     }
     const { requestId, reason = 'Invalid UTR' } = req.body || {};
-    const requests = getPaymentRequests();
+    const requests = await db.getPaymentRequests();
     const reqItem = requests.find(r => r.id === requestId);
     if (reqItem) {
         reqItem.status = 'REJECTED';
         reqItem.rejectedReason = reason;
         reqItem.rejectedAt = new Date().toISOString();
-        savePaymentRequests(requests);
+        await db.savePaymentRequests(requests);
     }
     res.json({ success: true, message: 'Payment marked as rejected' });
 });
 
 // Admin: Get all registered users and their validity status
-app.get('/api/admin/users', requireAuth, (req, res) => {
+app.get('/api/admin/users', requireAuth, async (req, res) => {
     if (!req.isAdmin) {
         return res.status(403).json({ error: 'Permission denied.' });
     }
-    const users = getUsers();
+    const users = await db.getUsers();
+    const settings = await db.getPaymentSettings();
     const list = users.map(u => ({
         id: u.id,
         username: u.username,
         businessName: u.businessName || '',
         phone: u.phone || '',
         createdAt: u.createdAt,
-        subscription: getSubscriptionInfo(u)
+        subscription: getSubscriptionInfo(u, settings)
     }));
     res.json({ success: true, users: list });
 });
 
 // Business Management API Routes (Protected)
-app.get('/api/businesses', requireAuth, (req, res) => {
-    const businesses = getBusinesses();
+app.get('/api/businesses', requireAuth, async (req, res) => {
+    const businesses = await db.getBusinesses();
     // Admin sees all businesses; registered users see their own businesses (or public demo if none)
     if (req.isAdmin) {
         return res.json({ success: true, businesses, allowedBusinesses: 9999 });
     }
 
-    const users = getUsers();
+    const users = await db.getUsers();
     const user = users.find(u => u.username.toLowerCase() === req.user.toLowerCase());
     const allowed = (user && user.allowedBusinesses) ? user.allowedBusinesses : 1;
 
@@ -725,23 +566,23 @@ app.get('/api/businesses', requireAuth, (req, res) => {
     res.json({ success: true, businesses: userBiz, allowedBusinesses: allowed });
 });
 
-app.post('/api/businesses', requireAuth, (req, res) => {
+app.post('/api/businesses', requireAuth, async (req, res) => {
     const { name, niche, googleLink, aiModel, enabled, location, seoKeywords } = req.body;
     if (!name || !niche || !googleLink) {
         return res.status(400).json({ error: 'Name, niche, and Google link are required' });
     }
 
-    const businesses = getBusinesses();
+    const businesses = await db.getBusinesses();
 
     // Check limit for non-admin users: 1 business per plan unless upgraded
     if (!req.isAdmin) {
-        const users = getUsers();
+        const users = await db.getUsers();
         const user = users.find(u => u.username.toLowerCase() === req.user.toLowerCase());
         const allowed = (user && user.allowedBusinesses) ? user.allowedBusinesses : 1;
         const userBiz = businesses.filter(b => b.ownerUsername && b.ownerUsername.toLowerCase() === req.user.toLowerCase());
 
         if (userBiz.length >= allowed) {
-            const settings = getPaymentSettings();
+            const settings = await db.getPaymentSettings();
             const price = settings.planAmount || '99';
             return res.status(403).json({
                 error: `Aapke plan mein kewal ${allowed} business allowed hai. Extra business add karne ke liye ₹${price} plan buy karein.`,
@@ -772,16 +613,16 @@ app.post('/api/businesses', requireAuth, (req, res) => {
     };
 
     businesses.unshift(newBiz);
-    saveBusinesses(businesses);
+    await db.saveBusinesses(businesses);
 
     res.json({ success: true, business: newBiz });
 });
 
-app.put('/api/businesses/:id', requireAuth, (req, res) => {
+app.put('/api/businesses/:id', requireAuth, async (req, res) => {
     const { id } = req.params;
     const { name, niche, googleLink, aiModel, enabled, location, seoKeywords } = req.body;
 
-    const businesses = getBusinesses();
+    const businesses = await db.getBusinesses();
     const index = businesses.findIndex(b => b.id === id);
     if (index === -1) {
         return res.status(404).json({ error: 'Business not found' });
@@ -804,14 +645,14 @@ app.put('/api/businesses/:id', requireAuth, (req, res) => {
         updatedAt: new Date().toISOString()
     };
 
-    saveBusinesses(businesses);
+    await db.saveBusinesses(businesses);
     res.json({ success: true, business: businesses[index] });
 });
 
 // Quick Enable/Disable Toggle Endpoint
-app.patch('/api/businesses/:id/toggle', requireAuth, (req, res) => {
+app.patch('/api/businesses/:id/toggle', requireAuth, async (req, res) => {
     const { id } = req.params;
-    const businesses = getBusinesses();
+    const businesses = await db.getBusinesses();
     const index = businesses.findIndex(b => b.id === id);
     if (index === -1) {
         return res.status(404).json({ error: 'Business not found' });
@@ -825,13 +666,13 @@ app.patch('/api/businesses/:id/toggle', requireAuth, (req, res) => {
     businesses[index].enabled = !currentStatus;
     businesses[index].updatedAt = new Date().toISOString();
 
-    saveBusinesses(businesses);
+    await db.saveBusinesses(businesses);
     res.json({ success: true, enabled: businesses[index].enabled, business: businesses[index] });
 });
 
-app.delete('/api/businesses/:id', requireAuth, (req, res) => {
+app.delete('/api/businesses/:id', requireAuth, async (req, res) => {
     const { id } = req.params;
-    let businesses = getBusinesses();
+    let businesses = await db.getBusinesses();
     const target = businesses.find(b => b.id === id);
     if (!target) {
         return res.status(404).json({ error: 'Business not found' });
@@ -842,20 +683,21 @@ app.delete('/api/businesses/:id', requireAuth, (req, res) => {
     }
 
     businesses = businesses.filter(b => b.id !== id);
-    saveBusinesses(businesses);
+    await db.saveBusinesses(businesses);
     res.json({ success: true, message: 'Business deleted successfully' });
 });
 
 // Public Endpoint to fetch single business details (used by /review?id=...)
-app.get('/api/businesses/:id', (req, res) => {
+app.get('/api/businesses/:id', async (req, res) => {
     const { id } = req.params;
-    const businesses = getBusinesses();
+    const businesses = await db.getBusinesses();
     const biz = businesses.find(b => b.id === id);
     if (!biz) {
         return res.status(404).json({ error: 'Business not found' });
     }
 
-    const sub = getSubscriptionInfo(biz);
+    const settings = await db.getPaymentSettings();
+    const sub = getSubscriptionInfo(biz, settings);
     // If the business plan is expired, mark as inactive / expired
     const isActuallyActive = (biz.enabled !== false) && !sub.isExpired;
 
@@ -946,7 +788,7 @@ app.post('/api/generate-review', async (req, res) => {
 
         // Auto-fetch location & seoKeywords from business profile if not passed explicitly
         if (businessId) {
-            const businesses = getBusinesses();
+            const businesses = await db.getBusinesses();
             const b = businesses.find(x => x.id === businessId);
             if (b) {
                 if (b.enabled === false) {
@@ -1083,6 +925,16 @@ app.get('/api/qr', async (req, res) => {
         res.json({ success: true, qr: qrDataUrl });
     } catch (err) {
         res.status(500).json({ error: err.message });
+    }
+});
+
+// Diagnostic route to check database connection status
+app.get('/api/test-db', async (req, res) => {
+    try {
+        const status = await db.testConnection();
+        res.json(status);
+    } catch (err) {
+        res.status(500).json({ connected: false, error: err.message });
     }
 });
 
