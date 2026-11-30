@@ -848,7 +848,20 @@ app.post('/api/businesses', requireAuth, async (req, res) => {
         }
     }
     const now = new Date();
-    const validUntil = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // 1 Month Free Validity
+    let validUntil = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // 1 Month Free Validity
+    let hasPaidRenewal = false;
+
+    if (req.isAdmin) {
+        validUntil = new Date(now.getTime() + 3650 * 24 * 60 * 60 * 1000); // Admin Unlimited (10 years)
+        hasPaidRenewal = true;
+    } else {
+        const users = await db.getUsers();
+        const owner = users.find(u => u.username.toLowerCase() === req.user.toLowerCase());
+        if (owner && owner.planValidUntil) {
+            validUntil = new Date(owner.planValidUntil);
+            hasPaidRenewal = !!owner.hasPaidRenewal;
+        }
+    }
 
     const newBiz = {
         id: 'biz_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
@@ -861,7 +874,7 @@ app.post('/api/businesses', requireAuth, async (req, res) => {
         enabled: enabled !== false,
         ownerUsername: req.user,
         planValidUntil: validUntil.toISOString(),
-        hasPaidRenewal: false,
+        hasPaidRenewal,
         createdAt: now.toISOString(),
         updatedAt: now.toISOString()
     };
@@ -951,14 +964,31 @@ app.get('/api/businesses/:id', async (req, res) => {
     }
 
     const settings = await db.getPaymentSettings();
-    const sub = getSubscriptionInfo(biz, settings);
+    const isAdminOwned = !biz.ownerUsername || biz.ownerUsername.toLowerCase() === ADMIN_USER.toLowerCase();
 
+    let sub;
     let ownerBlocked = false;
-    if (biz.ownerUsername) {
+
+    if (isAdminOwned) {
+        sub = {
+            planName: 'Admin Unlimited Plan',
+            price: 'Free',
+            planAmount: settings.planAmount || '99',
+            allowedBusinesses: 9999,
+            validUntil: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+            daysRemaining: 365,
+            isExpired: false,
+            isTrial: false,
+            status: 'Active'
+        };
+    } else {
         const users = await db.getUsers();
         const owner = users.find(u => u.username.toLowerCase() === biz.ownerUsername.toLowerCase());
-        if (owner && owner.isBlocked) {
-            ownerBlocked = true;
+        if (owner) {
+            ownerBlocked = !!owner.isBlocked;
+            sub = getSubscriptionInfo(owner, settings);
+        } else {
+            sub = getSubscriptionInfo(biz, settings);
         }
     }
 
