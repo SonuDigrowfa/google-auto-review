@@ -14,8 +14,11 @@
 <body>
 
     <header class="app-header">
-        <div class="container header-content">
+        <div class="container dash-container header-content">
             <div class="logo-area">
+                <button type="button" id="btnSidebarToggle" class="sidebar-toggle-btn" title="Toggle Menu" style="display: none;">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
                 <div class="google-dots">
                     <span class="dot blue"></span>
                     <span class="dot red"></span>
@@ -31,7 +34,7 @@
         </div>
     </header>
 
-    <main class="container">
+    <main class="container dash-container">
         <!-- 1. AUTH SECTION: SIGN IN & REGISTRATION (1 Month Free Plan) -->
         <div id="loginSection" class="login-section" style="display: none;">
             <div class="card" style="box-shadow: 0 20px 45px -10px rgba(0,0,0,0.1), 0 0 1px 1px rgba(0,0,0,0.03); max-width: 440px; margin: 30px auto; border-radius: 20px; border: 1.5px solid #e2e8f0; padding: 26px;">
@@ -127,9 +130,65 @@
 
         <!-- 2. MAIN DASHBOARD SECTION (Shown when logged in) -->
         <div id="dashboardSection" style="display: none;">
-            
-            <!-- PLAN & SUBSCRIPTION VALIDITY BAR -->
-            <div class="card" id="subscriptionBarCard" style="background: #ffffff; border: 1.5px solid var(--border); margin-bottom: 20px; padding: 16px 20px;">
+            <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+            <div class="dash-layout">
+                <!-- LEFT SIDEBAR -->
+                <aside id="dashSidebar" class="dash-sidebar">
+                    <div class="sidebar-group-label">Workspace</div>
+                    <nav class="sidebar-nav">
+                        <button type="button" class="sidebar-btn active" data-tab="businesses">
+                            <span class="sidebar-btn-left">
+                                <i class="fa-solid fa-store"></i>
+                                <span>Businesses &amp; QR</span>
+                            </span>
+                            <span class="sidebar-badge" id="sidebarBizCount">0</span>
+                        </button>
+                        <button type="button" class="sidebar-btn" data-tab="billing">
+                            <span class="sidebar-btn-left">
+                                <i class="fa-solid fa-crown"></i>
+                                <span>Plan &amp; Billing</span>
+                            </span>
+                        </button>
+                    </nav>
+
+                    <div id="sidebarAdminGroup" style="display: none; margin-top: 10px;">
+                        <div class="sidebar-group-label">Master Admin</div>
+                        <nav class="sidebar-nav">
+                            <button type="button" class="sidebar-btn" data-tab="admin-users">
+                                <span class="sidebar-btn-left">
+                                    <i class="fa-solid fa-users-gear"></i>
+                                    <span>Users &amp; Validity</span>
+                                </span>
+                                <span class="sidebar-badge" id="sidebarUsersCount">0</span>
+                            </button>
+                            <button type="button" class="sidebar-btn" data-tab="admin-payments">
+                                <span class="sidebar-btn-left">
+                                    <i class="fa-solid fa-wallet"></i>
+                                    <span>Payments &amp; UPI</span>
+                                </span>
+                                <span class="sidebar-badge" id="sidebarPendingPayCount" style="display: none; background: #fef3c7; color: #b45309;">0</span>
+                            </button>
+                        </nav>
+                    </div>
+
+                    <div class="sidebar-group-label" style="margin-top: 10px;">Support</div>
+                    <nav class="sidebar-nav">
+                        <button type="button" class="sidebar-btn" data-tab="guide">
+                            <span class="sidebar-btn-left">
+                                <i class="fa-solid fa-circle-info"></i>
+                                <span>Workflow &amp; Guide</span>
+                            </span>
+                        </button>
+                    </nav>
+                </aside>
+
+                <!-- RIGHT MAIN CONTENT AREA -->
+                <div class="dash-main">
+                    <!-- TAB: PLAN & BILLING -->
+                    <div id="tab-billing" class="dash-tab-pane">
+                        <!-- PLAN & SUBSCRIPTION VALIDITY BAR -->
+                        <div class="card" id="subscriptionBarCard" style="background: #ffffff; border: 1.5px solid var(--border); margin-bottom: 20px; padding: 16px 20px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
                     <div style="display: flex; align-items: center; gap: 14px;">
                         <div style="width: 48px; height: 48px; border-radius: 12px; background: #eff6ff; color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.4rem;">
@@ -152,7 +211,10 @@
                     </div>
                 </div>
             </div>
+                    </div>
 
+                    <!-- TAB: ADMIN PAYMENTS & UPI -->
+                    <div id="tab-admin-payments" class="dash-tab-pane">
             <!-- ADMIN ONLY: UPI PAYMENT SETTINGS & MANUAL ACTIVATION DRAWER -->
             <div id="adminPaymentsPanel" class="card" style="display: none; background: #ffffff; border: 1.5px solid #bfdbfe; margin-bottom: 20px; padding: 20px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 12px; flex-wrap: wrap; gap: 10px;">
@@ -207,7 +269,10 @@
                     </div>
                 </div>
             </div>
+                    </div>
 
+                    <!-- TAB: ADMIN USERS & VALIDITY -->
+                    <div id="tab-admin-users" class="dash-tab-pane">
             <!-- ADMIN ONLY: ALL USERS & MANUAL VALIDITY CONTROL -->
             <div id="adminUsersPanel" class="card" style="display: none; background: #ffffff; border: 1.5px solid #c7d2fe; margin-bottom: 20px; padding: 20px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 12px; flex-wrap: wrap; gap: 10px;">
@@ -243,11 +308,14 @@
                 </div>
 
                 <!-- Users List -->
-                <div id="adminUsersList" style="max-height: 440px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;">
+                <div id="adminUsersList" style="max-height: 540px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;">
                     <p style="color: #94a3b8; font-size: 0.85rem;">Loading users...</p>
                 </div>
             </div>
+                    </div>
 
+                    <!-- TAB: BUSINESSES & QR (DEFAULT ACTIVE) -->
+                    <div id="tab-businesses" class="dash-tab-pane active">
             <!-- SAVED BUSINESSES DRAWER -->
             <div class="card biz-list-container">
                 <div class="biz-list-header">
@@ -443,9 +511,12 @@
                     </div>
                 </div>
             </div>
+                    </div>
 
+                    <!-- TAB: WORKFLOW & GUIDE -->
+                    <div id="tab-guide" class="dash-tab-pane">
             <!-- Workflow Guide -->
-            <section class="card" style="margin-top: 32px;">
+            <section class="card">
                 <h3 class="card-title">
                     <i class="fa-solid fa-circle-info" style="color: var(--primary);"></i> System Workflow & Security
                 </h3>
@@ -453,6 +524,9 @@
                     Aap jitne chahe utne businesses save kar sakte hain (e.g. Sweet Shop, Cafe, Gym, Salon, Clinic). Har business ka apna unique QR code hoga jo uske specific niche ke mutabiq natural 5-star review auto-write karega aur bina kisi beech ke popup ke seedha Google ke Write Review box me redirect karega!
                 </p>
             </section>
+                    </div>
+                </div> <!-- end .dash-main -->
+            </div> <!-- end .dash-layout -->
         </div>
     </main>
 

@@ -165,6 +165,27 @@ function setupEventListeners() {
     const adminCreateUserForm = document.getElementById('adminCreateUserForm');
     if (adminCreateUserForm) adminCreateUserForm.addEventListener('submit', handleCreateUser);
 
+    // Sidebar Navigation & Mobile Drawer
+    document.querySelectorAll('.sidebar-btn[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            switchDashboardTab(btn.getAttribute('data-tab'));
+            closeMobileSidebar();
+        });
+    });
+
+    const btnSidebarToggle = document.getElementById('btnSidebarToggle');
+    if (btnSidebarToggle) {
+        btnSidebarToggle.addEventListener('click', () => {
+            document.getElementById('dashSidebar')?.classList.toggle('open');
+            document.getElementById('sidebarOverlay')?.classList.toggle('open');
+        });
+    }
+
+    const sidebarOverlay = document.getElementById('sidebarOverlay');
+    if (sidebarOverlay) {
+        sidebarOverlay.addEventListener('click', closeMobileSidebar);
+    }
+
     // Business form submit (Create or Update)
     document.getElementById('businessForm').addEventListener('submit', handleSaveBusiness);
 
@@ -580,6 +601,13 @@ async function loadAdminPaymentsList() {
         const data = await res.json();
 
         if (data.success && data.requests) {
+            const pendingCount = data.requests.filter(r => r.status === 'PENDING').length;
+            const pendingBadge = document.getElementById('sidebarPendingPayCount');
+            if (pendingBadge) {
+                pendingBadge.innerText = pendingCount;
+                pendingBadge.style.display = pendingCount > 0 ? 'inline-block' : 'none';
+            }
+
             if (data.requests.length === 0) {
                 container.innerHTML = '<p style="color: #64748b; font-size: 0.85rem; padding: 10px 0;">No payment requests submitted yet.</p>';
                 return;
@@ -706,6 +734,8 @@ async function loadAdminUsersList() {
             adminUsersCache = data.users;
             const badge = document.getElementById('adminUsersCountBadge');
             if (badge) badge.innerText = `${adminUsersCache.length} User${adminUsersCache.length === 1 ? '' : 's'}`;
+            const sideBadge = document.getElementById('sidebarUsersCount');
+            if (sideBadge) sideBadge.innerText = adminUsersCache.length;
             renderAdminUsersList();
         } else {
             container.innerHTML = `<p style="color: #ef4444; font-size: 0.85rem;">${escapeHtml(data.error || 'Failed to load users')}</p>`;
@@ -1022,9 +1052,27 @@ async function handleLogout() {
 
 let currentUsername = localStorage.getItem('logged_username') || '';
 
+function switchDashboardTab(tabName) {
+    document.querySelectorAll('.dash-tab-pane').forEach(pane => pane.classList.remove('active'));
+    document.querySelectorAll('.sidebar-btn[data-tab]').forEach(btn => btn.classList.remove('active'));
+
+    const targetPane = document.getElementById(`tab-${tabName}`);
+    const targetBtn = document.querySelector(`.sidebar-btn[data-tab="${tabName}"]`);
+    if (targetPane) targetPane.classList.add('active');
+    if (targetBtn) targetBtn.classList.add('active');
+}
+
+function closeMobileSidebar() {
+    document.getElementById('dashSidebar')?.classList.remove('open');
+    document.getElementById('sidebarOverlay')?.classList.remove('open');
+}
+
 function showLoginView() {
     document.getElementById('loginSection').style.display = 'block';
     document.getElementById('dashboardSection').style.display = 'none';
+    const btnSidebarToggle = document.getElementById('btnSidebarToggle');
+    if (btnSidebarToggle) btnSidebarToggle.style.display = 'none';
+    closeMobileSidebar();
     const headerPortalBadge = document.getElementById('headerPortalBadge');
     if (headerPortalBadge) {
         headerPortalBadge.innerText = 'Review Portal';
@@ -1059,7 +1107,7 @@ function showDashboardView(username) {
         }
     }
 
-    // Toggle Admin panels visibility
+    // Toggle Admin panels & sidebar group visibility
     const adminPanel = document.getElementById('adminPaymentsPanel');
     if (adminPanel) {
         adminPanel.style.display = isMasterAdmin ? 'block' : 'none';
@@ -1067,6 +1115,14 @@ function showDashboardView(username) {
     const adminUsersPanel = document.getElementById('adminUsersPanel');
     if (adminUsersPanel) {
         adminUsersPanel.style.display = isMasterAdmin ? 'block' : 'none';
+    }
+    const sidebarAdminGroup = document.getElementById('sidebarAdminGroup');
+    if (sidebarAdminGroup) {
+        sidebarAdminGroup.style.display = isMasterAdmin ? 'block' : 'none';
+    }
+    const btnSidebarToggle = document.getElementById('btnSidebarToggle');
+    if (btnSidebarToggle) {
+        btnSidebarToggle.style.display = '';
     }
 
     document.getElementById('headerAuthArea').innerHTML = `
@@ -1091,6 +1147,8 @@ async function loadBusinesses() {
         const data = await res.json();
         if (data.success && data.businesses) {
             businesses = data.businesses;
+            const sideBizBadge = document.getElementById('sidebarBizCount');
+            if (sideBizBadge) sideBizBadge.innerText = businesses.length;
             if (data.allowedBusinesses && currentSubscription) {
                 currentSubscription.allowedBusinesses = data.allowedBusinesses;
             }
