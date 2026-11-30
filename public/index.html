@@ -208,6 +208,46 @@
                 </div>
             </div>
 
+            <!-- ADMIN ONLY: ALL USERS & MANUAL VALIDITY CONTROL -->
+            <div id="adminUsersPanel" class="card" style="display: none; background: #ffffff; border: 1.5px solid #c7d2fe; margin-bottom: 20px; padding: 20px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1.5px solid #f1f5f9; padding-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+                    <div>
+                        <h2 class="card-title" style="margin-bottom: 2px;">
+                            <i class="fa-solid fa-users-gear" style="color: #6366f1;"></i> All Users &amp; Manual Validity Control
+                            <span id="adminUsersCountBadge" class="chip" style="font-size: 0.72rem; padding: 2px 8px; background: #eef2ff; color: #4338ca; margin-left: 6px;">0 Users</span>
+                        </h2>
+                        <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">
+                            Manage all registered users, extend/reduce validity, set business limits, reset passwords, or block accounts.
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <button type="button" id="btnAdminAddUser" class="btn btn-primary btn-xs" style="padding: 6px 12px; background: #6366f1; border-color: #6366f1;">
+                            <i class="fa-solid fa-user-plus"></i> Add User
+                        </button>
+                        <button type="button" id="btnRefreshUsers" class="btn btn-outline btn-xs" style="padding: 6px 10px;">
+                            <i class="fa-solid fa-rotate-right"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Search & Filter Bar -->
+                <div style="display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap;">
+                    <input type="text" id="adminUsersSearch" class="form-input" placeholder="Search by username, business name, or phone..." style="flex: 1; min-width: 220px; padding: 8px 12px; font-size: 0.88rem;">
+                    <select id="adminUsersFilter" class="form-input" style="width: auto; min-width: 150px; padding: 8px 12px; font-size: 0.88rem;">
+                        <option value="all">All Status</option>
+                        <option value="active">Active</option>
+                        <option value="expiring">Expiring Soon</option>
+                        <option value="expired">Expired</option>
+                        <option value="blocked">Blocked</option>
+                    </select>
+                </div>
+
+                <!-- Users List -->
+                <div id="adminUsersList" style="max-height: 440px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;">
+                    <p style="color: #94a3b8; font-size: 0.85rem;">Loading users...</p>
+                </div>
+            </div>
+
             <!-- SAVED BUSINESSES DRAWER -->
             <div class="card biz-list-container">
                 <div class="biz-list-header">
@@ -458,6 +498,129 @@
 
                 <button type="submit" id="btnSubmitRenew" class="btn btn-primary btn-full" style="padding: 13px; font-size: 0.96rem; font-weight: 700; border-radius: 10px; box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);">
                     <span><i class="fa-solid fa-paper-plane"></i> Submit UTR for Activation</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ADMIN MODAL: MANAGE USER VALIDITY & CONTROLS -->
+    <div id="adminEditUserModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.7); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(6px); padding: 16px;">
+        <div class="card" style="max-width: 480px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); border-radius: 18px; padding: 22px; position: relative; border: 1.5px solid #e2e8f0; background: #ffffff;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; border-bottom: 1px solid #f1f5f9; padding-bottom: 10px;">
+                <div>
+                    <h3 style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin: 0;">
+                        <i class="fa-solid fa-user-pen" style="color: #6366f1;"></i> Manage User: <span id="editModalUsername" style="color: #4f46e5;"></span>
+                    </h3>
+                    <p id="editModalValiditySummary" style="font-size: 0.8rem; color: #64748b; margin: 3px 0 0 0;"></p>
+                </div>
+                <button type="button" id="btnCloseEditUserModal" style="background: #f1f5f9; border: none; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #64748b; cursor: pointer;">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <input type="hidden" id="editModalUserId">
+
+            <!-- Section 1: Manual Validity Control -->
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 14px;">
+                <div style="font-size: 0.88rem; font-weight: 700; color: #1e293b; margin-bottom: 10px;">
+                    <i class="fa-solid fa-calendar-plus" style="color: #10b981;"></i> Manual Validity Control
+                </div>
+
+                <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px;">
+                    <button type="button" class="btn btn-outline btn-xs" onclick="adminQuickExtendUserModal(7)">+7 Days</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="adminQuickExtendUserModal(15)">+15 Days</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="adminQuickExtendUserModal(30)" style="border-color: #10b981; color: #059669;">+30 Days</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="adminQuickExtendUserModal(90)">+90 Days</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="adminQuickExtendUserModal(365)">+1 Year</button>
+                    <button type="button" class="btn btn-danger-outline btn-xs" onclick="adminExpireUserModal()">Expire Now</button>
+                </div>
+
+                <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                    <input type="number" id="editModalCustomDays" class="form-input" placeholder="Days (e.g. 45 or -5)" style="flex: 1; padding: 7px 10px; font-size: 0.85rem;">
+                    <button type="button" id="btnApplyCustomDays" class="btn btn-primary btn-xs" style="padding: 7px 12px; background: #10b981; border-color: #10b981;">Apply Days</button>
+                </div>
+
+                <div style="display: flex; gap: 8px;">
+                    <input type="date" id="editModalExactDate" class="form-input" style="flex: 1; padding: 7px 10px; font-size: 0.85rem;">
+                    <button type="button" id="btnApplyExactDate" class="btn btn-primary btn-xs" style="padding: 7px 12px;">Set Expiry Date</button>
+                </div>
+            </div>
+
+            <!-- Section 2: User Controls & Limits -->
+            <form id="adminEditUserForm">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="editModalBizLimit">Business Limit</label>
+                        <input type="number" id="editModalBizLimit" class="form-input" min="1" value="1" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="editModalPhone">Phone</label>
+                        <input type="text" id="editModalPhone" class="form-input" placeholder="Optional">
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 10px;">
+                    <label class="form-label" for="editModalBizName">Business Name</label>
+                    <input type="text" id="editModalBizName" class="form-input" placeholder="Business name">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <label class="form-label" for="editModalNewPassword">Reset Password (leave blank to keep unchanged)</label>
+                    <input type="password" id="editModalNewPassword" class="form-input" placeholder="Min 6 characters">
+                </div>
+
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.86rem; font-weight: 600; color: #dc2626; margin-bottom: 14px; cursor: pointer;">
+                    <input type="checkbox" id="editModalIsBlocked" style="width: 16px; height: 16px;">
+                    Block / Suspend this user account (disables login &amp; QR pages)
+                </label>
+
+                <button type="submit" class="btn btn-primary btn-full" style="background: #6366f1; border-color: #6366f1;">
+                    <i class="fa-solid fa-floppy-disk"></i> Save User Settings
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ADMIN MODAL: CREATE NEW USER -->
+    <div id="adminCreateUserModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.7); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(6px); padding: 16px;">
+        <div class="card" style="max-width: 420px; width: 100%; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); border-radius: 18px; padding: 22px; position: relative; border: 1.5px solid #e2e8f0; background: #ffffff;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid #f1f5f9; padding-bottom: 10px;">
+                <h3 style="font-size: 1.12rem; font-weight: 800; color: #0f172a; margin: 0;">
+                    <i class="fa-solid fa-user-plus" style="color: #6366f1;"></i> Create New User
+                </h3>
+                <button type="button" id="btnCloseCreateUserModal" style="background: #f1f5f9; border: none; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #64748b; cursor: pointer;">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form id="adminCreateUserForm">
+                <div class="form-group" style="margin-bottom: 10px;">
+                    <label class="form-label" for="createModalUsername">Username *</label>
+                    <input type="text" id="createModalUsername" class="form-input" placeholder="Min 3 characters" required>
+                </div>
+                <div class="form-group" style="margin-bottom: 10px;">
+                    <label class="form-label" for="createModalPassword">Password *</label>
+                    <input type="password" id="createModalPassword" class="form-input" placeholder="Min 6 characters" required>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="createModalDays">Validity (Days)</label>
+                        <input type="number" id="createModalDays" class="form-input" value="30" min="1" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="createModalBizLimit">Business Limit</label>
+                        <input type="number" id="createModalBizLimit" class="form-input" value="1" min="1" required>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom: 10px;">
+                    <label class="form-label" for="createModalBizName">Business Name</label>
+                    <input type="text" id="createModalBizName" class="form-input" placeholder="Optional">
+                </div>
+                <div class="form-group" style="margin-bottom: 14px;">
+                    <label class="form-label" for="createModalPhone">Phone</label>
+                    <input type="text" id="createModalPhone" class="form-input" placeholder="Optional">
+                </div>
+                <button type="submit" class="btn btn-primary btn-full" style="background: #6366f1; border-color: #6366f1;">
+                    <i class="fa-solid fa-check"></i> Create User
                 </button>
             </form>
         </div>

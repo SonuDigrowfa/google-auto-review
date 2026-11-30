@@ -121,7 +121,7 @@ function formatDirectReviewLink(input) {
 }
 
 // Authentication Middleware
-function requireAuth(req, res, next) {
+async function requireAuth(req, res, next) {
     const authHeader = req.headers['authorization'];
     if (!authHeader) {
         return res.status(401).json({ error: 'Unauthorized: No token provided' });
@@ -133,6 +133,20 @@ function requireAuth(req, res, next) {
     }
     req.user = sessionUser;
     req.isAdmin = (sessionUser.toLowerCase() === ADMIN_USER.toLowerCase());
+
+    if (!req.isAdmin) {
+        try {
+            const users = await db.getUsers();
+            const userObj = users.find(u => u.username.toLowerCase() === sessionUser.toLowerCase());
+            if (!userObj) {
+                return res.status(401).json({ error: 'Account not found. Please contact admin.' });
+            }
+            if (userObj.isBlocked) {
+                return res.status(403).json({ error: 'Your account has been blocked by Admin.' });
+            }
+        } catch (e) {}
+    }
+
     next();
 }
 
@@ -229,6 +243,9 @@ app.post('/api/auth/login', async (req, res) => {
     const user = users.find(u => u.username.toLowerCase() === inputUser.toLowerCase() && u.passwordHash === hash);
 
     if (user) {
+        if (user.isBlocked) {
+            return res.status(403).json({ success: false, error: 'Your account has been blocked by Admin. Please contact support.' });
+        }
         const token = generateSessionToken(user.username);
         const settings = await db.getPaymentSettings();
         const sub = getSubscriptionInfo(user, settings);
@@ -282,6 +299,9 @@ app.get('/api/auth/status', async (req, res) => {
         const users = await db.getUsers();
         const user = users.find(u => u.username.toLowerCase() === username.toLowerCase());
         if (user) {
+            if (user.isBlocked) {
+                return res.json({ authenticated: false, blocked: true, error: 'Your account has been blocked by Admin.' });
+            }
             const settings = await db.getPaymentSettings();
             return res.json({
                 authenticated: true,
@@ -320,6 +340,9 @@ app.get('/api/plan/subscription', requireAuth, async (req, res) => {
         const users = await db.getUsers();
         const user = users.find(u => u.username.toLowerCase() === username.toLowerCase());
         if (user) {
+            if (user.isBlocked) {
+                return res.json({ authenticated: false, blocked: true, error: 'Your account has been blocked by Admin.' });
+            }
             const settings = await db.getPaymentSettings();
             return res.json({
                 success: true,
@@ -538,16 +561,247 @@ app.get('/api/admin/users', requireAuth, async (req, res) => {
         return res.status(403).json({ error: 'Permission denied.' });
     }
     const users = await db.getUsers();
+    const businesses = await db.getBusinesses();
     const settings = await db.getPaymentSettings();
-    const list = users.map(u => ({
-        id: u.id,
-        username: u.username,
-        businessName: u.businessName || '',
-        phone: u.phone || '',
-        createdAt: u.createdAt,
-        subscription: getSubscriptionInfo(u, settings)
-    }));
+
+    const list = users.map(u => {
+        const userBusinesses = businesses.filter(
+            b => b.ownerUsername && b.ownerUsername.toLowerCase() === u.username.toLowerCase()
+        );
+        return {
+            id: u.id,
+            username: u.username,
+            businessName: u.businessName || '',
+            phone: u.phone || '',
+            allowedBusinesses: u.allowedBusinesses || 1,
+            isBlocked: !!u.isBlocked,
+            hasPaidRenewal: !!u.hasPaidRenewal,
+            planValidUntil: u.planValidUntil,
+            createdAt: u.createdAt,
+            updatedAt: u.updatedAt,
+            businessCount: userBusinesses.length,
+            businesses: userBusinesses.map(b => ({
+                id: b.id,
+                name: b.name,
+                enabled: b.enabled !== false
+            })),
+            subscription: getSubscriptionInfo(u, settings)
+        };
+    });
     res.json({ success: true, users: list });
+});
+
+// Admin: Manually Create a New User
+app.post('/api/admin/users', requireAuth, async (req, res) => {
+    if (!req.isAdmin) {
+        return res.status(403).json({ error: 'Permission denied.' });
+    }
+    const { username, password, businessName, phone, days = 30, allowedBusinesses = 1 } = req.body || {};
+    const u = cleanEnvVal(username, '');
+    const p = cleanEnvVal(password, '');
+
+    if (!u || !p) {
+        return res.status(400).json({ error: 'Username and password are required' });
+    }
+    if (u.length < 3) {
+        return res.status(400).json({ error: 'Username must be at least 3 characters' });
+    }
+    if (p.length < 6) {
+        return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    }
+    if (u.toLowerCase() === ADMIN_USER.toLowerCase()) {
+        return res.status(400).json({ error: 'Cannot create user with Master Admin username' });
+    }
+
+    const users = await db.getUsers();
+    if (users.find(user => user.username.toLowerCase() === u.toLowerCase())) {
+        return res.status(400).json({ error: 'Username already exists' });
+    }
+
+    const now = new Date();
+    const validityDays = Math.max(0, parseInt(days, 10) || 30);
+    const validUntil = new Date(now.getTime() + validityDays * 24 * 60 * 60 * 1000);
+    const bizLimit = Math.max(1, parseInt(allowedBusinesses, 10) || 1);
+
+    const newUser = {
+        id: 'usr_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+        username: u,
+        passwordHash: crypto.createHash('sha256').update(p).digest('hex'),
+        businessName: cleanEnvVal(businessName, ''),
+        phone: cleanEnvVal(phone, ''),
+        plan: 'ADMIN_CREATED',
+        allowedBusinesses: bizLimit,
+        isBlocked: false,
+        planValidUntil: validUntil.toISOString(),
+        hasPaidRenewal: validityDays > 30,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString()
+    };
+
+    users.unshift(newUser);
+    await db.saveUsers(users);
+
+    res.json({ success: true, message: `User ${u} created with ${validityDays} days validity!`, userId: newUser.id });
+});
+
+// Admin: Manual Validity Control (Add/Subtract Days, Set Exact Date, or Expire)
+app.post('/api/admin/users/:id/validity', requireAuth, async (req, res) => {
+    if (!req.isAdmin) {
+        return res.status(403).json({ error: 'Permission denied.' });
+    }
+    const { id } = req.params;
+    const { mode = 'add', days = 30, validUntil } = req.body || {};
+
+    const users = await db.getUsers();
+    const userIndex = users.findIndex(u => u.id === id || u.username.toLowerCase() === id.toLowerCase());
+    if (userIndex === -1) {
+        return res.status(404).json({ error: 'User not found' });
+    }
+
+    const u = users[userIndex];
+    const now = new Date();
+    let newExpiry;
+
+    if (mode === 'expire') {
+        newExpiry = new Date(now.getTime() - 1000);
+    } else if (mode === 'set_date') {
+        if (!validUntil) {
+            return res.status(400).json({ error: 'validUntil date is required' });
+        }
+        const dateStr = String(validUntil).trim();
+        const parsed = /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+            ? new Date(`${dateStr}T23:59:59.999Z`)
+            : new Date(dateStr);
+        if (isNaN(parsed.getTime())) {
+            return res.status(400).json({ error: 'Invalid date format' });
+        }
+        newExpiry = parsed;
+    } else {
+        const d = parseInt(days, 10);
+        if (isNaN(d) || d === 0) {
+            return res.status(400).json({ error: 'Valid non-zero days count is required' });
+        }
+        let base = now;
+        if (d > 0) {
+            base = (u.planValidUntil && new Date(u.planValidUntil) > now) ? new Date(u.planValidUntil) : now;
+        } else {
+            base = u.planValidUntil ? new Date(u.planValidUntil) : now;
+        }
+        newExpiry = new Date(base.getTime() + d * 24 * 60 * 60 * 1000);
+    }
+
+    u.planValidUntil = newExpiry.toISOString();
+    u.updatedAt = now.toISOString();
+    if (newExpiry > now) {
+        u.hasPaidRenewal = true;
+    }
+    await db.saveUsers(users);
+
+    // Sync validity to all businesses owned by this user
+    const businesses = await db.getBusinesses();
+    let bizUpdated = false;
+    businesses.forEach(b => {
+        if (b.ownerUsername && b.ownerUsername.toLowerCase() === u.username.toLowerCase()) {
+            b.planValidUntil = newExpiry.toISOString();
+            if (newExpiry > now) {
+                b.hasPaidRenewal = true;
+                b.enabled = true;
+            }
+            b.updatedAt = now.toISOString();
+            bizUpdated = true;
+        }
+    });
+    if (bizUpdated) {
+        await db.saveBusinesses(businesses);
+    }
+
+    const settings = await db.getPaymentSettings();
+    const sub = getSubscriptionInfo(u, settings);
+
+    res.json({
+        success: true,
+        message: `Validity updated for ${u.username} (${sub.daysRemaining} days remaining)`,
+        validUntil: u.planValidUntil,
+        subscription: sub
+    });
+});
+
+// Admin: Update User Controls (Business Limit, Block/Unblock, Profile, Password Reset)
+app.patch('/api/admin/users/:id', requireAuth, async (req, res) => {
+    if (!req.isAdmin) {
+        return res.status(403).json({ error: 'Permission denied.' });
+    }
+    const { id } = req.params;
+    const { allowedBusinesses, isBlocked, businessName, phone, newPassword } = req.body || {};
+
+    const users = await db.getUsers();
+    const userIndex = users.findIndex(u => u.id === id);
+    if (userIndex === -1) {
+        return res.status(404).json({ error: 'User not found' });
+    }
+
+    const u = users[userIndex];
+    if (typeof allowedBusinesses !== 'undefined') {
+        u.allowedBusinesses = Math.max(1, parseInt(allowedBusinesses, 10) || 1);
+    }
+    if (typeof isBlocked === 'boolean') {
+        u.isBlocked = isBlocked;
+    }
+    if (typeof businessName === 'string') {
+        u.businessName = cleanEnvVal(businessName, '');
+    }
+    if (typeof phone === 'string') {
+        u.phone = cleanEnvVal(phone, '');
+    }
+    if (typeof newPassword === 'string' && newPassword.trim().length > 0) {
+        const cleanPass = newPassword.trim();
+        if (cleanPass.length < 6) {
+            return res.status(400).json({ error: 'New password must be at least 6 characters' });
+        }
+        u.passwordHash = crypto.createHash('sha256').update(cleanPass).digest('hex');
+    }
+    u.updatedAt = new Date().toISOString();
+
+    await db.saveUsers(users);
+    res.json({
+        success: true,
+        message: `Updated settings for ${u.username}`,
+        user: {
+            id: u.id,
+            username: u.username,
+            businessName: u.businessName || '',
+            phone: u.phone || '',
+            allowedBusinesses: u.allowedBusinesses || 1,
+            isBlocked: !!u.isBlocked
+        }
+    });
+});
+
+// Admin: Delete User and their Businesses
+app.delete('/api/admin/users/:id', requireAuth, async (req, res) => {
+    if (!req.isAdmin) {
+        return res.status(403).json({ error: 'Permission denied.' });
+    }
+    const { id } = req.params;
+    const users = await db.getUsers();
+    const targetUser = users.find(u => u.id === id);
+    if (!targetUser) {
+        return res.status(404).json({ error: 'User not found' });
+    }
+
+    const remainingUsers = users.filter(u => u.id !== id);
+    await db.saveUsers(remainingUsers);
+
+    // Also remove businesses owned by this user
+    const businesses = await db.getBusinesses();
+    const remainingBusinesses = businesses.filter(
+        b => !b.ownerUsername || b.ownerUsername.toLowerCase() !== targetUser.username.toLowerCase()
+    );
+    if (remainingBusinesses.length !== businesses.length) {
+        await db.saveBusinesses(remainingBusinesses);
+    }
+
+    res.json({ success: true, message: `User ${targetUser.username} and their businesses deleted.` });
 });
 
 // Business Management API Routes (Protected)
@@ -698,8 +952,18 @@ app.get('/api/businesses/:id', async (req, res) => {
 
     const settings = await db.getPaymentSettings();
     const sub = getSubscriptionInfo(biz, settings);
-    // If the business plan is expired, mark as inactive / expired
-    const isActuallyActive = (biz.enabled !== false) && !sub.isExpired;
+
+    let ownerBlocked = false;
+    if (biz.ownerUsername) {
+        const users = await db.getUsers();
+        const owner = users.find(u => u.username.toLowerCase() === biz.ownerUsername.toLowerCase());
+        if (owner && owner.isBlocked) {
+            ownerBlocked = true;
+        }
+    }
+
+    // If the business plan is expired or owner is blocked, mark as inactive / expired
+    const isActuallyActive = (biz.enabled !== false) && !sub.isExpired && !ownerBlocked;
 
     res.json({
         success: true,

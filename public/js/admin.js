@@ -126,6 +126,45 @@ function setupEventListeners() {
         btnRefreshPayments.addEventListener('click', loadAdminPaymentsList);
     }
 
+    // Admin Users & Validity Control Listeners
+    const btnRefreshUsers = document.getElementById('btnRefreshUsers');
+    if (btnRefreshUsers) btnRefreshUsers.addEventListener('click', loadAdminUsersList);
+
+    const adminUsersSearch = document.getElementById('adminUsersSearch');
+    if (adminUsersSearch) adminUsersSearch.addEventListener('input', renderAdminUsersList);
+
+    const adminUsersFilter = document.getElementById('adminUsersFilter');
+    if (adminUsersFilter) adminUsersFilter.addEventListener('change', renderAdminUsersList);
+
+    const btnAdminAddUser = document.getElementById('btnAdminAddUser');
+    if (btnAdminAddUser) btnAdminAddUser.addEventListener('click', openCreateUserModal);
+
+    const btnCloseEditUserModal = document.getElementById('btnCloseEditUserModal');
+    if (btnCloseEditUserModal) {
+        btnCloseEditUserModal.addEventListener('click', () => {
+            document.getElementById('adminEditUserModal').style.display = 'none';
+        });
+    }
+
+    const btnApplyCustomDays = document.getElementById('btnApplyCustomDays');
+    if (btnApplyCustomDays) btnApplyCustomDays.addEventListener('click', handleApplyCustomDays);
+
+    const btnApplyExactDate = document.getElementById('btnApplyExactDate');
+    if (btnApplyExactDate) btnApplyExactDate.addEventListener('click', handleApplyExactDate);
+
+    const adminEditUserForm = document.getElementById('adminEditUserForm');
+    if (adminEditUserForm) adminEditUserForm.addEventListener('submit', handleSaveEditUser);
+
+    const btnCloseCreateUserModal = document.getElementById('btnCloseCreateUserModal');
+    if (btnCloseCreateUserModal) {
+        btnCloseCreateUserModal.addEventListener('click', () => {
+            document.getElementById('adminCreateUserModal').style.display = 'none';
+        });
+    }
+
+    const adminCreateUserForm = document.getElementById('adminCreateUserForm');
+    if (adminCreateUserForm) adminCreateUserForm.addEventListener('submit', handleCreateUser);
+
     // Business form submit (Create or Update)
     document.getElementById('businessForm').addEventListener('submit', handleSaveBusiness);
 
@@ -226,6 +265,7 @@ async function checkAuth() {
             if (isMasterAdmin) {
                 await loadAdminUpiSettings();
                 await loadAdminPaymentsList();
+                await loadAdminUsersList();
             }
         } else {
             showLoginView();
@@ -317,6 +357,7 @@ async function handleLogin(e) {
             if (isMasterAdmin) {
                 await loadAdminUpiSettings();
                 await loadAdminPaymentsList();
+                await loadAdminUsersList();
             }
         } else {
             showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Invalid credentials'));
@@ -617,6 +658,7 @@ window.adminActivateUserPlan = async function(requestId, username, paymentType =
         if (data.success) {
             showToast(`<i class="fa-solid fa-circle-check"></i> Plan activated for ${username}!`);
             await loadAdminPaymentsList();
+            await loadAdminUsersList();
         } else {
             showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Activation failed'));
         }
@@ -644,6 +686,324 @@ window.adminRejectPayment = async function(requestId) {
         }
     } catch (e) {}
 };
+
+// ==========================================
+// ADMIN: ALL USERS & MANUAL VALIDITY CONTROL
+// ==========================================
+let adminUsersCache = [];
+
+async function loadAdminUsersList() {
+    const container = document.getElementById('adminUsersList');
+    if (!container) return;
+    container.innerHTML = '<p style="color: #94a3b8; font-size: 0.85rem;">Loading users...</p>';
+
+    try {
+        const res = await fetch('/api/admin/users', {
+            headers: { 'Authorization': `Bearer ${currentToken}` }
+        });
+        const data = await res.json();
+        if (data.success && Array.isArray(data.users)) {
+            adminUsersCache = data.users;
+            const badge = document.getElementById('adminUsersCountBadge');
+            if (badge) badge.innerText = `${adminUsersCache.length} User${adminUsersCache.length === 1 ? '' : 's'}`;
+            renderAdminUsersList();
+        } else {
+            container.innerHTML = `<p style="color: #ef4444; font-size: 0.85rem;">${escapeHtml(data.error || 'Failed to load users')}</p>`;
+        }
+    } catch (e) {
+        container.innerHTML = '<p style="color: #ef4444; font-size: 0.85rem;">Error loading users</p>';
+    }
+}
+
+function renderAdminUsersList() {
+    const container = document.getElementById('adminUsersList');
+    if (!container) return;
+
+    const search = (document.getElementById('adminUsersSearch')?.value || '').trim().toLowerCase();
+    const filter = document.getElementById('adminUsersFilter')?.value || 'all';
+
+    const filtered = adminUsersCache.filter(u => {
+        const matchesSearch = !search ||
+            u.username.toLowerCase().includes(search) ||
+            (u.businessName && u.businessName.toLowerCase().includes(search)) ||
+            (u.phone && u.phone.toLowerCase().includes(search));
+
+        if (!matchesSearch) return false;
+        if (filter === 'blocked') return !!u.isBlocked;
+        if (filter === 'expired') return !u.isBlocked && u.subscription && u.subscription.isExpired;
+        if (filter === 'expiring') return !u.isBlocked && u.subscription && !u.subscription.isExpired && u.subscription.daysRemaining <= 5;
+        if (filter === 'active') return !u.isBlocked && u.subscription && !u.subscription.isExpired;
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        container.innerHTML = '<p style="color: #64748b; font-size: 0.85rem; padding: 12px 0;">No users match your filter.</p>';
+        return;
+    }
+
+    container.innerHTML = '';
+    filtered.forEach(u => {
+        const sub = u.subscription || {};
+        const isBlocked = !!u.isBlocked;
+        const isExpired = !!sub.isExpired;
+        const isExpiringSoon = !isExpired && sub.daysRemaining <= 5;
+
+        let statusChip = '<span class="chip active" style="font-size: 0.7rem; padding: 1px 8px;">Active</span>';
+        let cardBg = '#ffffff';
+        let cardBorder = '#e2e8f0';
+
+        if (isBlocked) {
+            statusChip = '<span class="chip chip-disabled" style="font-size: 0.7rem; padding: 1px 8px; background: #fee2e2; color: #b91c1c;">Blocked</span>';
+            cardBg = '#fef2f2';
+            cardBorder = '#fecaca';
+        } else if (isExpired) {
+            statusChip = '<span class="chip chip-disabled" style="font-size: 0.7rem; padding: 1px 8px;">Expired</span>';
+            cardBg = '#fff1f2';
+            cardBorder = '#fecdd3';
+        } else if (isExpiringSoon) {
+            statusChip = '<span class="chip chip-pending" style="font-size: 0.7rem; padding: 1px 8px;">Expiring Soon</span>';
+            cardBg = '#fffbeb';
+            cardBorder = '#fde68a';
+        }
+
+        const expiryStr = sub.validUntil ? new Date(sub.validUntil).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A';
+
+        const card = document.createElement('div');
+        card.style.cssText = `background: ${cardBg}; border: 1px solid ${cardBorder}; border-radius: 12px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;`;
+
+        card.innerHTML = `
+            <div style="min-width: 220px; flex: 1;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <b style="font-size: 0.95rem; color: #0f172a;"><i class="fa-solid fa-user" style="color: #6366f1;"></i> ${escapeHtml(u.username)}</b>
+                    ${statusChip}
+                    <span class="chip" style="font-size: 0.7rem; padding: 1px 8px; background: #eff6ff; color: #1d4ed8;">
+                        <i class="fa-solid fa-store"></i> ${u.businessCount || 0}/${u.allowedBusinesses || 1} Biz
+                    </span>
+                </div>
+                <div style="font-size: 0.8rem; color: #475569; margin-top: 4px;">
+                    ${u.businessName ? `<span><b>${escapeHtml(u.businessName)}</b> • </span>` : ''}
+                    ${u.phone ? `<span><i class="fa-solid fa-phone"></i> ${escapeHtml(u.phone)} • </span>` : ''}
+                    <span>Validity: <b style="color: ${isExpired ? '#dc2626' : '#059669'};">${sub.daysRemaining || 0} days left</b> (till ${expiryStr})</span>
+                </div>
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                <button type="button" class="btn btn-outline btn-xs" onclick="adminQuickValidity('${u.id}', '${escapeHtml(u.username)}', 7)" title="Add 7 Days">+7d</button>
+                <button type="button" class="btn btn-outline btn-xs" onclick="adminQuickValidity('${u.id}', '${escapeHtml(u.username)}', 30)" style="border-color: #10b981; color: #059669;" title="Add 30 Days">+30d</button>
+                <button type="button" class="btn btn-outline btn-xs" onclick="adminQuickValidity('${u.id}', '${escapeHtml(u.username)}', 90)" title="Add 90 Days">+90d</button>
+                <button type="button" class="btn btn-primary btn-xs" onclick="openEditUserModal('${u.id}')" style="background: #6366f1; border-color: #6366f1;">
+                    <i class="fa-solid fa-sliders"></i> Manage
+                </button>
+                <button type="button" class="btn ${isBlocked ? 'btn-toggle-active' : 'btn-toggle-disabled'} btn-xs" onclick="adminToggleBlockUser('${u.id}', '${escapeHtml(u.username)}', ${isBlocked})" title="${isBlocked ? 'Unblock User' : 'Block User'}">
+                    <i class="fa-solid ${isBlocked ? 'fa-unlock' : 'fa-ban'}"></i> ${isBlocked ? 'Unblock' : 'Block'}
+                </button>
+                <button type="button" class="btn btn-danger-outline btn-xs" onclick="adminDeleteUser('${u.id}', '${escapeHtml(u.username)}')" title="Delete User">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            </div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+window.adminQuickValidity = async function(userId, username, days) {
+    try {
+        const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/validity`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${currentToken}` },
+            body: JSON.stringify({ mode: 'add', days })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(`<i class="fa-solid fa-check"></i> ${data.message}`);
+            await loadAdminUsersList();
+            await loadBusinesses();
+        } else {
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Failed to update validity'));
+        }
+    } catch (e) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error updating validity');
+    }
+};
+
+window.adminToggleBlockUser = async function(userId, username, currentlyBlocked) {
+    const action = currentlyBlocked ? 'Unblock' : 'Block';
+    if (!confirm(`${action} user "${username}"?`)) return;
+
+    try {
+        const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${currentToken}` },
+            body: JSON.stringify({ isBlocked: !currentlyBlocked })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(`<i class="fa-solid fa-check"></i> User ${username} ${currentlyBlocked ? 'unblocked' : 'blocked'}!`);
+            await loadAdminUsersList();
+        } else {
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Action failed'));
+        }
+    } catch (e) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error updating user status');
+    }
+};
+
+window.adminDeleteUser = async function(userId, username) {
+    if (!confirm(`Permanently DELETE user "${username}" and all their businesses? This cannot be undone!`)) return;
+
+    try {
+        const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${currentToken}` }
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(`<i class="fa-solid fa-trash"></i> ${data.message}`);
+            await loadAdminUsersList();
+            await loadBusinesses();
+        } else {
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Delete failed'));
+        }
+    } catch (e) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error deleting user');
+    }
+};
+
+window.openEditUserModal = function(userId) {
+    const u = adminUsersCache.find(item => item.id === userId);
+    if (!u) return;
+
+    document.getElementById('editModalUserId').value = u.id;
+    document.getElementById('editModalUsername').innerText = u.username;
+
+    const sub = u.subscription || {};
+    const expDate = sub.validUntil ? new Date(sub.validUntil) : new Date();
+    document.getElementById('editModalValiditySummary').innerText =
+        `${sub.daysRemaining || 0} days remaining • Expires: ${expDate.toLocaleDateString('en-IN')}`;
+
+    document.getElementById('editModalCustomDays').value = '';
+    document.getElementById('editModalExactDate').value = expDate.toISOString().split('T')[0];
+    document.getElementById('editModalBizLimit').value = u.allowedBusinesses || 1;
+    document.getElementById('editModalPhone').value = u.phone || '';
+    document.getElementById('editModalBizName').value = u.businessName || '';
+    document.getElementById('editModalNewPassword').value = '';
+    document.getElementById('editModalIsBlocked').checked = !!u.isBlocked;
+
+    document.getElementById('adminEditUserModal').style.display = 'flex';
+};
+
+async function updateModalUserValidity(payload) {
+    const userId = document.getElementById('editModalUserId').value;
+    if (!userId) return;
+
+    try {
+        const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}/validity`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${currentToken}` },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(`<i class="fa-solid fa-check"></i> ${data.message}`);
+            await loadAdminUsersList();
+            await loadBusinesses();
+            openEditUserModal(userId);
+        } else {
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Update failed'));
+        }
+    } catch (e) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error updating validity');
+    }
+}
+
+window.adminQuickExtendUserModal = function(days) {
+    updateModalUserValidity({ mode: 'add', days });
+};
+
+window.adminExpireUserModal = function() {
+    if (!confirm('Expire this user\'s plan immediately?')) return;
+    updateModalUserValidity({ mode: 'expire' });
+};
+
+function handleApplyCustomDays() {
+    const days = parseInt(document.getElementById('editModalCustomDays').value, 10);
+    if (isNaN(days) || days === 0) {
+        showToast('Enter a valid non-zero number of days (e.g. 30 or -5)');
+        return;
+    }
+    updateModalUserValidity({ mode: 'add', days });
+}
+
+function handleApplyExactDate() {
+    const validUntil = document.getElementById('editModalExactDate').value;
+    if (!validUntil) {
+        showToast('Please select an expiry date');
+        return;
+    }
+    updateModalUserValidity({ mode: 'set_date', validUntil });
+}
+
+async function handleSaveEditUser(e) {
+    e.preventDefault();
+    const userId = document.getElementById('editModalUserId').value;
+    const allowedBusinesses = parseInt(document.getElementById('editModalBizLimit').value, 10) || 1;
+    const phone = document.getElementById('editModalPhone').value.trim();
+    const businessName = document.getElementById('editModalBizName').value.trim();
+    const newPassword = document.getElementById('editModalNewPassword').value;
+    const isBlocked = document.getElementById('editModalIsBlocked').checked;
+
+    try {
+        const res = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${currentToken}` },
+            body: JSON.stringify({ allowedBusinesses, phone, businessName, newPassword, isBlocked })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(`<i class="fa-solid fa-check"></i> ${data.message}`);
+            document.getElementById('adminEditUserModal').style.display = 'none';
+            await loadAdminUsersList();
+        } else {
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Failed to save user settings'));
+        }
+    } catch (e) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error saving user settings');
+    }
+}
+
+function openCreateUserModal() {
+    document.getElementById('adminCreateUserForm').reset();
+    document.getElementById('createModalDays').value = 30;
+    document.getElementById('createModalBizLimit').value = 1;
+    document.getElementById('adminCreateUserModal').style.display = 'flex';
+}
+
+async function handleCreateUser(e) {
+    e.preventDefault();
+    const username = document.getElementById('createModalUsername').value.trim();
+    const password = document.getElementById('createModalPassword').value;
+    const days = parseInt(document.getElementById('createModalDays').value, 10) || 30;
+    const allowedBusinesses = parseInt(document.getElementById('createModalBizLimit').value, 10) || 1;
+    const businessName = document.getElementById('createModalBizName').value.trim();
+    const phone = document.getElementById('createModalPhone').value.trim();
+
+    try {
+        const res = await fetch('/api/admin/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${currentToken}` },
+            body: JSON.stringify({ username, password, days, allowedBusinesses, businessName, phone })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(`<i class="fa-solid fa-user-check"></i> ${data.message}`);
+            document.getElementById('adminCreateUserModal').style.display = 'none';
+            await loadAdminUsersList();
+        } else {
+            showToast('<i class="fa-solid fa-triangle-exclamation"></i> ' + (data.error || 'Failed to create user'));
+        }
+    } catch (e) {
+        showToast('<i class="fa-solid fa-triangle-exclamation"></i> Error creating user');
+    }
+}
 
 // Handle Logout
 async function handleLogout() {
@@ -699,10 +1059,14 @@ function showDashboardView(username) {
         }
     }
 
-    // Toggle Admin payments panel visibility
+    // Toggle Admin panels visibility
     const adminPanel = document.getElementById('adminPaymentsPanel');
     if (adminPanel) {
         adminPanel.style.display = isMasterAdmin ? 'block' : 'none';
+    }
+    const adminUsersPanel = document.getElementById('adminUsersPanel');
+    if (adminUsersPanel) {
+        adminUsersPanel.style.display = isMasterAdmin ? 'block' : 'none';
     }
 
     document.getElementById('headerAuthArea').innerHTML = `
